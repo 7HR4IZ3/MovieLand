@@ -1,8 +1,8 @@
 import { useContext, useEffect, useState } from "react"
 import { Link, useParams, useSearchParams } from "react-router-dom"
-import { ArrowLeftIcon, HeartIcon, InfoIcon, PlayIcon, StarIcon, UsersIcon, XIcon } from "@phosphor-icons/react"
+import { ArrowLeftIcon, HeartIcon, PlayIcon, StarIcon, UsersIcon, XIcon } from "@phosphor-icons/react"
 import { EpisodeBrowser, watchEpisodePath } from "../components/episodes"
-import { Poster, PosterCard, SafeImage } from "../components/media"
+import { Poster, PosterGrid, SafeImage } from "../components/media"
 import { InlineError, NotFound, Spinner } from "../components/states"
 import { Button, buttonVariants } from "../components/ui/button"
 import { Skeleton } from "../components/ui/skeleton"
@@ -93,16 +93,17 @@ function DetailContent({ title }: { title: MediaTitle }) {
     </section>
 
     <div className="detail-body">
-      {(title.overview || title.genres.length > 0) && <details className="about">
-        <summary className="btn btn-soft btn-icon" aria-label="About" title="About"><InfoIcon /></summary>
-        <div className="about-panel">{title.genres.length > 0 && <div className="chips">{title.genres.map((genre) => <span key={genre}>{genre}</span>)}</div>}{title.overview && <p>{title.overview}</p>}</div>
-      </details>}
+      {(title.overview || title.genres.length > 0) && <section className="about" aria-label="About">
+        {title.genres.length > 0 && <div className="chips">{title.genres.map((genre) => <span key={genre}>{genre}</span>)}</div>}
+        {/* The overview is clamped until tapped; <details> keeps that working without scripts. */}
+        {title.overview && <details className="overview"><summary>{title.overview}</summary></details>}
+      </section>}
 
       {title.mediaType === "tv" && <EpisodeBrowser title={title} season={season} loading={seasonLoading} seasonNumber={seasonNumber} seen={seen} />}
       <Trailers title={title} />
       <Cast title={title} />
-      {title.images?.length ? <section className="strip" aria-label="Images"><div className="strip-track">{title.images.slice(0, 10).map((image) => <SafeImage className="still" loading="lazy" key={image.filePath} src={tmdbImageUrl(image.filePath, "w500")} />)}</div></section> : null}
-      {title.recommendations?.length ? <section className="rail" aria-label="Similar"><div className="rail-track">{title.recommendations.map((item) => <PosterCard item={item} key={`${item.mediaType}-${item.tmdbId}`} />)}</div></section> : null}
+      {title.images?.length ? <section className="strip" aria-label="Images"><h2 className="section-title">Images</h2><div className="strip-track">{title.images.slice(0, 10).map((image) => <SafeImage className="still" loading="lazy" key={image.filePath} src={tmdbImageUrl(image.filePath, "w500")} />)}</div></section> : null}
+      {title.recommendations?.length ? <section className="similar" aria-label="More like this"><h2 className="section-title">More like this</h2><PosterGrid items={title.recommendations.slice(0, 18)} /></section> : null}
     </div>
   </div>
 }
@@ -114,6 +115,7 @@ function Trailers({ title }: { title: MediaTitle }) {
   const trailers = title.trailers?.filter((trailer) => trailer.site === "YouTube") ?? []
   if (!trailers.length) return null
   return <section className="strip" aria-label="Trailers">
+    <h2 className="section-title">Trailers</h2>
     {active && <div className="trailer-frame">
       <iframe title="Trailer" src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(active)}?rel=0&modestbranding=1&autoplay=1`} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" onLoad={() => setLoaded(true)} />
       {!loaded && <div className="player-loading-overlay"><Spinner label="Loading trailer" /></div>}
@@ -131,7 +133,7 @@ function Trailers({ title }: { title: MediaTitle }) {
 
 function Cast({ title }: { title: MediaTitle }) {
   if (!title.credits?.length) return null
-  return <section className="strip" aria-label="Cast"><div className="strip-track">{title.credits.slice(0, 12).map((credit) => <div className="person" key={credit.id} title={credit.character ? `${credit.name} · ${credit.character}` : credit.name}>
+  return <section className="strip" aria-label="Cast"><h2 className="section-title">Cast</h2><div className="strip-track">{title.credits.slice(0, 12).map((credit) => <div className="person" key={credit.id} title={credit.character ? `${credit.name} · ${credit.character}` : credit.name}>
     <span className="person-empty"><UsersIcon size={20} aria-hidden="true" /><SafeImage loading="lazy" src={tmdbImageUrl(credit.profilePath, "w342")} /></span>
     <span>{credit.name}</span>
   </div>)}</div></section>

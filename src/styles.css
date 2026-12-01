@@ -193,7 +193,9 @@ summary.btn::-webkit-details-marker { display: none; }
 .card-rating { left: 6px; bottom: 6px; }
 .card-rating svg { color: var(--accent); }
 .card-type { right: 6px; top: 6px; padding: 4px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px; }
+/* Phones always get three columns: auto-fill would leave two oversized posters per row. */
+@media (max-width: 599px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; } }
 .grid .card { width: auto; }
 .grid .sk-poster { width: auto; }
 
@@ -245,10 +247,15 @@ summary.btn::-webkit-details-marker { display: none; }
 .detail-copy h1 { font-size: clamp(24px, 5vw, 50px); }
 .detail-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; max-width: 1100px; padding: 4px var(--gutter) 8px; }
 .detail-body .rail-track, .detail-body .strip-track { margin-inline: calc(var(--gutter) * -1); }
-.about summary { display: inline-flex; }
-.about[open] summary { background: rgba(255, 255, 255, 0.18); }
-.about-panel { max-width: 68ch; margin-top: 12px; padding: 16px 18px; border-radius: 18px; background: var(--surface); color: #cfcfd6; line-height: 1.65; }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.about { max-width: 68ch; }
+.overview summary {
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  list-style: none; color: #cfcfd6; line-height: 1.6; cursor: pointer;
+}
+.overview summary::-webkit-details-marker { display: none; }
+.overview[open] summary { -webkit-line-clamp: unset; display: block; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.section-title { margin-bottom: 10px; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
 .chips span { padding: 4px 11px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); color: var(--muted); font-size: 12px; font-weight: 500; }
 .trailer-frame { position: relative; aspect-ratio: 16 / 9; margin-bottom: 12px; overflow: hidden; border-radius: 18px; background: #000; }
 .trailer-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
@@ -436,5 +443,15 @@ summary.btn::-webkit-details-marker { display: none; }
 }
 @media (max-width: 520px) {
   .episode-thumb { width: 96px; }
-  .detail-head { gap: 14px; }
+  .detail-head { gap: 14px; padding-top: 96px; padding-bottom: 16px; }
+  .detail-hero { min-height: 380px; }
+  .detail-body { gap: 24px; }
+  .hero { min-height: 380px; height: min(64dvh, 560px); }
+  .hero-copy { padding-bottom: 20px; }
+  .rails { gap: 22px; }
+  .card { width: clamp(104px, 30vw, 140px); }
+  .still { height: 112px; }
+  .person { width: 76px; }
+  .person-empty { width: 64px; height: 64px; }
+  .person > span:last-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 }
