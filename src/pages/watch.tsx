@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useParams, useSearchParams } from "react-router-dom"
 import { ArrowLeftIcon, ArrowUpRightIcon, DownloadSimpleIcon, HeartIcon, SkipBackIcon, SkipForwardIcon, StarIcon } from "@phosphor-icons/react"
 import { EpisodeBrowser, watchEpisodePath } from "../components/episodes"
-import { detailPath, PosterCard } from "../components/media"
+import { detailPath, PosterGrid } from "../components/media"
 import { ServerPicker } from "../components/ServerPicker"
 import { NotFound, Spinner } from "../components/states"
 import { Button, buttonVariants } from "../components/ui/button"
@@ -176,7 +176,7 @@ export function WatchPage({ mediaType }: { mediaType: "movie" | "tv" }) {
       </div>
       {notice && <p className={cn("watch-notice", notice.tone)} role="status">{notice.text}</p>}
 
-      {!isSeries && title?.recommendations?.length ? <section className="rail watch-more" aria-label="Similar"><div className="rail-track">{title.recommendations.map((item) => <PosterCard item={item} key={`${item.mediaType}-${item.tmdbId}`} />)}</div></section> : null}
+      {!isSeries && title?.recommendations?.length ? <section className="similar watch-more" aria-label="More like this"><h2 className="section-title">More like this</h2><PosterGrid items={title.recommendations.slice(0, 18)} /></section> : null}
     </div>
 
     {isSeries && title && <aside className="watch-side" ref={sideRef} aria-label="Episodes">

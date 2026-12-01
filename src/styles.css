@@ -341,7 +341,7 @@ summary.btn::-webkit-details-marker { display: none; }
 .meta .badge { padding: 2px 10px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 700; }
 .meta-episode { color: var(--text); font-weight: 600; }
 .watch-skip { display: flex; flex: none; gap: 8px; }
-.watch-more { margin-top: 12px; }
+.watch-more { margin-top: 12px; padding: 0 var(--gutter); }
 .watch-side { padding: 8px var(--gutter) 24px; }
 /* On phones the player stays pinned while the episode list scrolls beneath it. */
 @media (max-width: 1099px) {
