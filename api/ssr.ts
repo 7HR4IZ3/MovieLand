@@ -1,11 +1,15 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node"
 import { readFile } from "node:fs/promises"
 import { resolve } from "node:path"
-import type { ServerCatalogData } from "../src/lib/catalog-data"
+import type { ServerCatalogData } from "../src/lib/catalog-data.js"
 
-const template = await readFile(resolve(process.cwd(), "dist/client/index.html"), "utf8")
+// No top-level await here: Vercel's Node 22 runtime loads this ESM file with require(),
+// which throws ERR_REQUIRE_ASYNC_MODULE for modules that use top-level await.
+let templatePromise: Promise<string> | undefined
+const loadTemplate = () => templatePromise ??= readFile(resolve(process.cwd(), "dist/client/index.html"), "utf8")
 
 export default async function handler(request: VercelRequest, response: VercelResponse) {
+  const template = await loadTemplate()
   const { render } = await import("../dist/server/entry-server.js" as string)
   const { loadServerCatalogData } = await import("../dist/server/catalog-server.js" as string)
   const requestUrl = new URL(request.url ?? "/", `https://${request.headers.host ?? "localhost"}`)
