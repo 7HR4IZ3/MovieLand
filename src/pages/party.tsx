@@ -13,7 +13,7 @@ import { EnhancedContext } from "../lib/app-context"
 import { getSeason, getTitle, searchCatalog } from "../lib/catalog"
 import { isConvexConfigured } from "../lib/convex"
 import type { MediaTitle, Season } from "../lib/types"
-import { buildVideoEmbedUrl, DEFAULT_VIDEO_SERVER, getPreferredServer, requestProviderPlayback, serverLabel, type VideoServer } from "../lib/video"
+import { buildVideoEmbedUrl, DEFAULT_VIDEO_SERVER, getPreferredServer, requestProviderPlayback, serverUnavailableReason, serverLabel, type VideoServer } from "../lib/video"
 import { cn, formatYear } from "../lib/utils"
 import { createPartyHostToken, getPartyIdentity, getPartySessionId, getRoomHostToken, hashPartyToken, makePartyRequestId, roomPath, savePartyIdentity, saveRoomHostToken, type PartyIdentity } from "../lib/watchparty"
 
@@ -122,8 +122,11 @@ function PartyLobby() {
   }
 
   return <div className="page narrow party">
+    <div className="page-top"><div className="page-heading"><h1 className="page-title">Watchparty</h1><p className="page-count">Watch together, in sync, with chat</p></div></div>
     {error && <Notice onClose={() => setError("")}>{error}</Notice>}
 
+    <section className="panel" aria-label="Start a room">
+    <h2 className="panel-title"><span>1</span>Start a room</h2>
     <label className="field"><UserIcon aria-hidden="true" /><Input value={name} onChange={(event) => setName(event.target.value)} onBlur={saveName} maxLength={32} placeholder="Name" aria-label="Your name" autoComplete="nickname" /></label>
 
     <form className="field" onSubmit={submitSearch} role="search">
@@ -136,6 +139,7 @@ function PartyLobby() {
       const active = selected?.tmdbId === item.tmdbId && selected.mediaType === item.mediaType
       return <button className={cn("pick", active && "selected")} type="button" key={`${item.mediaType}-${item.tmdbId}`} onClick={() => setSelected(item)} aria-pressed={active} aria-label={`${item.title} (${formatYear(item.releaseDate)})`} title={item.title}>
         <Poster item={item} />{active && <span className="pick-check"><CheckIcon size={14} weight="bold" /></span>}
+        <span className="pick-name">{item.title}</span>
       </button>
     })}</div>}
 
@@ -149,11 +153,16 @@ function PartyLobby() {
       <Button variant="solid" size="lg" onClick={create} disabled={!selected || creating || seasonLoading} aria-label="Create room" title="Create room">{creating ? <Spinner label="Creating room" className="spinner-sm" /> : <UsersThreeIcon size={24} />}</Button>
     </div>
 
-    <form className="field join" onSubmit={handleJoin}>
-      <UsersIcon aria-hidden="true" />
-      <Input value={join} onChange={(event) => setJoin(event.target.value)} placeholder="Room link" aria-label="Room link or id" autoComplete="off" />
-      <Button type="submit" variant="ghost" size="icon" aria-label="Join room" title="Join"><ArrowRightIcon /></Button>
-    </form>
+    </section>
+
+    <section className="panel" aria-label="Join a room">
+      <h2 className="panel-title"><span>2</span>Or join one</h2>
+      <form className="field join" onSubmit={handleJoin}>
+        <UsersIcon aria-hidden="true" />
+        <Input value={join} onChange={(event) => setJoin(event.target.value)} placeholder="Room link" aria-label="Room link or id" autoComplete="off" />
+        <Button type="submit" variant="ghost" size="icon" aria-label="Join room" title="Join"><ArrowRightIcon /></Button>
+      </form>
+    </section>
   </div>
 }
 
@@ -299,8 +308,8 @@ function PartyRoom({ roomId }: { roomId: Id<"watchPartyRooms"> }) {
     <div className="party-main">
       <div className="stage" aria-busy={!loaded}>
         {embedUrl
-          ? <iframe ref={iframeRef} key={embedUrl} title={`${label} player for ${heading}`} src={embedUrl} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" referrerPolicy="strict-origin-when-cross-origin" onLoad={() => setLoaded(true)} />
-          : <p className="stage-note">Episode unavailable.</p>}
+          ? <iframe ref={iframeRef} key={embedUrl} title={`${label} player for ${heading}`} src={embedUrl} allowFullScreen allow="autoplay; fullscreen; picture-in-picture; encrypted-media" referrerPolicy="strict-origin-when-cross-origin" onLoad={() => setLoaded(true)} />
+          : <p className="stage-note">{serverUnavailableReason(room.server) ?? "Episode unavailable."}</p>}
         {!loaded && embedUrl && <div className="player-loading-overlay"><Spinner label={`Loading ${label}`} /></div>}
       </div>
       <div className="watch-bar">

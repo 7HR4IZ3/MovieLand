@@ -3,17 +3,19 @@ import { Link, useParams, useSearchParams } from "react-router-dom"
 import { ArrowLeftIcon, ArrowUpRightIcon, DownloadSimpleIcon, HeartIcon, SkipBackIcon, SkipForwardIcon, StarIcon } from "@phosphor-icons/react"
 import { EpisodeBrowser, watchEpisodePath } from "../components/episodes"
 import { detailPath, PosterGrid } from "../components/media"
+import { PlayerFullscreenButton } from "../components/PlayerFullscreenButton"
 import { ServerPicker } from "../components/ServerPicker"
 import { NotFound, Spinner } from "../components/states"
 import { Button, buttonVariants } from "../components/ui/button"
 import { CatalogDataContext, EnhancedContext } from "../lib/app-context"
 import { getSeason, getTitle } from "../lib/catalog"
-import { openProviderDownload, requestProviderDownload } from "../lib/download-service"
+import { requestProviderDownload } from "../lib/download-service"
 import { useDownloads, useMyList, useWatched } from "../lib/local-state"
 import { isNativeDownloadAvailable, startNativeDownload } from "../lib/native-download"
+import { useCapturedMedia } from "../lib/use-captured-media"
 import type { MediaTitle, Season } from "../lib/types"
 import { cn, downloadFileName, formatRuntime, formatYear, positiveParam, tmdbImageUrl } from "../lib/utils"
-import { buildVideoEmbedUrl, DEFAULT_VIDEO_SERVER, getPreferredServer, isVideoServer, serverLabel, type VideoServer } from "../lib/video"
+import { buildVideoEmbedUrl, DEFAULT_VIDEO_SERVER, getPreferredServer, isVideoServer, serverUnavailableReason, serverLabel, type VideoServer } from "../lib/video"
 
 export function WatchPage({ mediaType }: { mediaType: "movie" | "tv" }) {
   const serverData = useContext(CatalogDataContext)
@@ -40,8 +42,10 @@ export function WatchPage({ mediaType }: { mediaType: "movie" | "tv" }) {
   const [preparing, setPreparing] = useState(false)
   const { addDownload, updateDownload } = useDownloads()
   const { toggle, has } = useMyList()
-  const { seen, mark } = useWatched(id)
+  const watched = useWatched(id)
+  const { mark } = watched
   const sideRef = useRef<HTMLElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (title?.tmdbId === id) return
@@ -68,11 +72,15 @@ export function WatchPage({ mediaType }: { mediaType: "movie" | "tv" }) {
 
   const currentEpisode = season?.seasonNumber === seasonNumber ? season.episodes.find((item) => item.episodeNumber === episodeNumber) : undefined
   const embedUrl = buildVideoEmbedUrl({ server, title: { tmdbId: id, imdbId: title?.imdbId }, mediaType, seasonNumber, episodeNumber })
+  const runtime = mediaType === "tv" ? currentEpisode?.runtime : title?.runtime
+  const { captureReady, sources, source, selectSource, captureError, playerError } = useCapturedMedia(embedUrl, runtime ? runtime * 60 : undefined)
+  useEffect(() => { if (playerError) setPlayerLoading(false) }, [playerError])
   const heading = title?.title ?? "MovieLand"
   const playerTitle = currentEpisode ? `${heading} · ${currentEpisode.name}` : heading
 
   useEffect(() => {
     setPlayerLoading(true)
+    setNotice(null)
     // Some providers never fire a load event; do not spin forever.
     const timer = window.setTimeout(() => setPlayerLoading(false), 15_000)
     return () => window.clearTimeout(timer)
@@ -110,21 +118,29 @@ export function WatchPage({ mediaType }: { mediaType: "movie" | "tv" }) {
 
   async function requestDownload() {
     if (!embedUrl || !title || preparing) return
+    if (isNativeDownloadAvailable) {
+      if (!source) { setNotice({ tone: "error", text: "Wait for the movie to play, then select an offline source." }); return }
+      setPreparing(true)
+      setNotice(null)
+      const fileName = downloadFileName(title.title, mediaType, seasonNumber, episodeNumber)
+      const item = addDownload({ engine: "native", tmdbId: id, mediaType, title: title.title,
+        seasonNumber: mediaType === "tv" ? seasonNumber : undefined, episodeNumber: mediaType === "tv" ? episodeNumber : undefined,
+        episodeName: currentEpisode?.name, server: serverLabel(server), url: source.url, fileName, kind: source.kind, sourceType: "direct" })
+      try {
+        await startNativeDownload({ id: item.id, url: source.url, fileName, kind: source.kind, page: source.page })
+        setNotice({ tone: "ok", text: "Download started. You can leave this page; progress is in Downloads." })
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Download unavailable"
+        updateDownload(item.id, { status: "failed", error: message })
+        setNotice({ tone: "error", text: message })
+      } finally { setPreparing(false) }
+      return
+    }
     setPreparing(true)
     setNotice(null)
     try {
-      const job = await requestProviderDownload({ tmdbId: id, mediaType, seasonNumber: mediaType === "tv" ? seasonNumber : undefined, episodeNumber: mediaType === "tv" ? episodeNumber : undefined })
-      if (!isNativeDownloadAvailable) { setNotice({ tone: "ok", text: "File available. Open it from Downloads." }); return }
-      const file = await openProviderDownload(job.id)
-      const item = addDownload({ engine: "native", remoteId: job.id, tmdbId: id, mediaType, title: job.title, seasonNumber: job.seasonNumber, episodeNumber: job.episodeNumber, episodeName: currentEpisode?.name, server: "VidLove", url: file.url, fileName: file.fileName ?? downloadFileName(job.title, mediaType, job.seasonNumber, job.episodeNumber), sourceType: "direct" })
-      try {
-        await startNativeDownload({ id: item.id, url: file.url, fileName: file.fileName })
-        updateDownload(item.id, { status: "downloading", error: undefined })
-        setNotice({ tone: "ok", text: "Download started." })
-      } catch (error) {
-        updateDownload(item.id, { status: "failed", error: error instanceof Error ? error.message : String(error) })
-        throw error
-      }
+      await requestProviderDownload({ tmdbId: id, mediaType, seasonNumber: mediaType === "tv" ? seasonNumber : undefined, episodeNumber: mediaType === "tv" ? episodeNumber : undefined })
+      setNotice({ tone: "ok", text: "File available. Open it from Downloads." })
     } catch (error) { setNotice({ tone: "error", text: error instanceof Error ? error.message : "Download unavailable" }) }
     finally { setPreparing(false) }
   }
@@ -134,18 +150,19 @@ export function WatchPage({ mediaType }: { mediaType: "movie" | "tv" }) {
   const saved = title ? has(title.tmdbId, title.mediaType) : false
   const isSeries = mediaType === "tv"
   const episodeLabel = isSeries ? `S${seasonNumber} · E${episodeNumber}` : null
-  const runtime = isSeries ? currentEpisode?.runtime : title?.runtime
 
   return <div className={cn("watch", isSeries && "watch-series")}>
     <div className="watch-primary">
-      <div className="stage-wrap">
+      <div className="stage-wrap" ref={stageRef}>
         <div className="stage" aria-busy={enhanced && playerLoading}>
-          {enhanced
-            ? <iframe key={embedUrl ?? "empty"} title={`${serverLabel(server)} player for ${playerTitle}`} src={embedUrl ?? "about:blank"} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" referrerPolicy="strict-origin-when-cross-origin" onLoad={() => setPlayerLoading(false)} />
+          {enhanced && (!isNativeDownloadAvailable || captureReady)
+            ? <iframe key={embedUrl ?? "empty"} title={`${serverLabel(server)} player for ${playerTitle}`} src={embedUrl ?? "about:blank"} allowFullScreen allow="autoplay; fullscreen; picture-in-picture; encrypted-media" referrerPolicy="strict-origin-when-cross-origin" onLoad={() => setPlayerLoading(false)} />
             : <>{backdrop && <img className="stage-poster" src={backdrop} alt="" />}<noscript><p className="stage-note">Playback requires JavaScript. You can still browse titles and episodes here.</p></noscript></>}
           {enhanced && playerLoading && embedUrl && <div className="player-loading-overlay"><Spinner label={`Loading ${serverLabel(server)}`} /></div>}
-          {enhanced && !embedUrl && <p className="stage-note">Choose an episode to start.</p>}
+          {enhanced && !embedUrl && <p className="stage-note">{serverUnavailableReason(server) ?? "Choose an episode to start."}</p>}
+          {playerError && <p className="stage-note" role="alert">{playerError}</p>}
         </div>
+        {enhanced && <PlayerFullscreenButton target={stageRef} onError={(text) => setNotice({ tone: "error", text })} />}
       </div>
 
       <div className="watch-bar">
@@ -174,13 +191,18 @@ export function WatchPage({ mediaType }: { mediaType: "movie" | "tv" }) {
           {neighbours.next ? <Link className={buttonVariants({ variant: "solid", size: "icon" })} to={neighbours.next} aria-label="Next episode" title="Next episode"><SkipForwardIcon weight="fill" /></Link> : <Button variant="soft" size="icon" disabled aria-label="Next episode"><SkipForwardIcon weight="fill" /></Button>}
         </div>}
       </div>
+      {isNativeDownloadAvailable && <div className="native-source-picker">
+        {sources.length ? <label>Offline source<select aria-label="Offline source" value={source?.url ?? ""} onChange={(event) => selectSource(event.target.value)}><option value="">Choose a stream</option>{sources.map((candidate, index) => <option key={candidate.url} value={candidate.url}>{formatRuntime(Math.round((candidate.durationSeconds ?? 0) / 60))} · {candidate.kind === "hls" ? "HLS" : "Video"} · {new URL(candidate.url).host} · {index + 1}</option>)}</select></label>
+          : <p role="status">{captureError ?? "Wait for the movie to play, then select an offline source."}</p>}
+        <Button variant="soft" disabled={!source || preparing} onClick={requestDownload}><DownloadSimpleIcon /> {preparing ? "Starting…" : "Download offline"}</Button>
+      </div>}
       {notice && <p className={cn("watch-notice", notice.tone)} role="status">{notice.text}</p>}
 
       {!isSeries && title?.recommendations?.length ? <section className="similar watch-more" aria-label="More like this"><h2 className="section-title">More like this</h2><PosterGrid items={title.recommendations.slice(0, 18)} /></section> : null}
     </div>
 
     {isSeries && title && <aside className="watch-side" ref={sideRef} aria-label="Episodes">
-      <EpisodeBrowser title={title} season={season} loading={seasonLoading} seasonNumber={seasonNumber} episodeNumber={episodeNumber} server={explicitServer} seen={seen} watchMode />
+      <EpisodeBrowser title={title} season={season} loading={seasonLoading} seasonNumber={seasonNumber} episodeNumber={episodeNumber} server={explicitServer} watched={watched} watchMode />
     </aside>}
   </div>
 }

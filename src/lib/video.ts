@@ -16,6 +16,7 @@ type ServerDefinition = {
   hue: string
   /** True when the embed understands MovieLand's postMessage playback bridge. */
   sync: boolean
+  unavailableReason?: string
   build: (options: EmbedOptions) => string | undefined
 }
 
@@ -51,7 +52,7 @@ export function buildVidLoveEmbedUrl(options: EmbedOptions) {
 
 const SERVERS: ServerDefinition[] = [
   { id: "vidlove", label: "VidLove", hue: "#e0a85b", sync: true, build: buildVidLoveEmbedUrl },
-  { id: "vidapi", label: "VidAPI", hue: "#6aa8ff", sync: false, build: (options) => pathEmbed("https://vidapi.xyz", "/embed", imdbOrTmdb(options.title).id, options) },
+  { id: "vidapi", label: "VidAPI", hue: "#6aa8ff", sync: false, build: (options) => pathEmbed("https://vaplayer.ru", "/embed", imdbOrTmdb(options.title).id, options) },
   {
     id: "cdnm", label: "CDNM", hue: "#58c9a1", sync: false, build: (options) => {
       const provider = imdbOrTmdb(options.title)
@@ -70,13 +71,13 @@ const SERVERS: ServerDefinition[] = [
       return pathEmbed("https://www.nontongo.win", "/embed", provider.id, options)
     },
   },
-  { id: "111movies", label: "111Movies", hue: "#ff7a7a", sync: false, build: (options) => pathEmbed("https://111movies.net", "", imdbOrTmdb(options.title).id, options) },
+  { id: "111movies", label: "111Movies", hue: "#ff7a7a", sync: false, build: (options) => pathEmbed("https://111movies.net", "", String(options.title.tmdbId), options) },
   // Videasy documents TMDB IDs for both movie and TV player URLs.
-  { id: "videasy", label: "Videasy", hue: "#f2d25c", sync: false, build: (options) => pathEmbed("https://player.videasy.net", "", String(options.title.tmdbId), options) },
+  { id: "videasy", label: "Videasy", hue: "#f2d25c", sync: false, unavailableReason: "Videasy has announced its shutdown. Choose another server.", build: (options) => pathEmbed("https://player.videasy.net", "", String(options.title.tmdbId), options) },
 ]
 
 export const DEFAULT_VIDEO_SERVER: VideoServer = "vidlove"
-export const VIDEO_SERVERS: Array<{ id: VideoServer; label: string; hue: string; sync: boolean }> = SERVERS.map(({ id, label, hue, sync }) => ({ id, label, hue, sync }))
+export const VIDEO_SERVERS: Array<{ id: VideoServer; label: string; hue: string; sync: boolean; unavailableReason?: string }> = SERVERS.map(({ id, label, hue, sync, unavailableReason }) => ({ id, label, hue, sync, unavailableReason }))
 
 export function isVideoServer(value: string | null | undefined): value is VideoServer {
   return typeof value === "string" && SERVERS.some((server) => server.id === value)
@@ -86,9 +87,13 @@ export function serverLabel(id: VideoServer) {
   return SERVERS.find((server) => server.id === id)?.label ?? "Server"
 }
 
+export function serverUnavailableReason(id: VideoServer) {
+  return SERVERS.find((server) => server.id === id)?.unavailableReason
+}
+
 export function buildVideoEmbedUrl(options: EmbedOptions & { server: VideoServer }) {
   const server = SERVERS.find((candidate) => candidate.id === options.server) ?? SERVERS[0]
-  return server.build(options)
+  return server.unavailableReason ? undefined : server.build(options)
 }
 
 const PREFERRED_SERVER_KEY = "movieland:server"
@@ -97,7 +102,7 @@ export function getPreferredServer(): VideoServer {
   if (typeof window === "undefined") return DEFAULT_VIDEO_SERVER
   try {
     const stored = window.localStorage.getItem(PREFERRED_SERVER_KEY)
-    return isVideoServer(stored) ? stored : DEFAULT_VIDEO_SERVER
+    return isVideoServer(stored) && !serverUnavailableReason(stored) ? stored : DEFAULT_VIDEO_SERVER
   } catch { return DEFAULT_VIDEO_SERVER }
 }
 

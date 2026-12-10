@@ -167,8 +167,12 @@ describe("validation and server playback", () => {
     for (const { id } of VIDEO_SERVERS) expect(isVideoServer(id)).toBe(true)
     expect(isVideoServer("unknown")).toBe(false)
     expect(isVideoServer(null)).toBe(false)
-    const hosts = { vidlove: "player.vidlove.cc", vidapi: "vidapi.xyz", cdnm: "share.cdnm.ink", nontongo: "www.nontongo.win", "111movies": "111movies.net", videasy: "player.videasy.net" } as const
+    const hosts = { vidlove: "player.vidlove.cc", vidapi: "vaplayer.ru", cdnm: "share.cdnm.ink", nontongo: "www.nontongo.win", "111movies": "111movies.net", videasy: "player.videasy.net" } as const
     for (const server of VIDEO_SERVERS.map(row => row.id)) {
+      if (server === "videasy") {
+        expect(buildVideoEmbedUrl({ server, title: { tmdbId: 550 }, mediaType: "movie" })).toBeUndefined()
+        continue
+      }
       const movie = new URL(buildVideoEmbedUrl({ server, title: { tmdbId: 27205, imdbId: "tt1375666" }, mediaType: "movie" })!)
       expect(movie.hostname).toBe(hosts[server])
       const episode = buildVideoEmbedUrl({ server, title: { tmdbId: 94605 }, mediaType: "tv", seasonNumber: 2, episodeNumber: 3 })!
@@ -178,8 +182,8 @@ describe("validation and server playback", () => {
     const vidlove = new URL(buildVideoEmbedUrl({ server: "vidlove", title: { tmdbId: 27205 }, mediaType: "movie" })!)
     expect(vidlove.pathname).toBe("/embed/movie/27205")
     expect(vidlove.searchParams.get("download")).toBe("true")
-    expect(buildVideoEmbedUrl({ server: "videasy", title: { tmdbId: 27205, imdbId: "tt1375666" }, mediaType: "movie" })).toBe("https://player.videasy.net/movie/27205")
-    expect(buildVideoEmbedUrl({ server: "vidapi", title: { tmdbId: 27205, imdbId: "1375666" }, mediaType: "movie" })).toBe("https://vidapi.xyz/embed/movie/tt1375666")
+    expect(buildVideoEmbedUrl({ server: "videasy", title: { tmdbId: 27205, imdbId: "tt1375666" }, mediaType: "movie" })).toBeUndefined()
+    expect(buildVideoEmbedUrl({ server: "vidapi", title: { tmdbId: 27205, imdbId: "1375666" }, mediaType: "movie" })).toBe("https://vaplayer.ru/embed/movie/tt1375666")
   })
 
   test("invalid TV selections produce no iframe", () => {

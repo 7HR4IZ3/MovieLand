@@ -49,9 +49,13 @@ export function Poster({ item, large = false }: { item: PosterItem; large?: bool
 
 export function PosterCard({ item }: { item: PosterItem }) {
   return <Link className="card" to={detailPath(item)} aria-label={item.title} title={item.title}>
-    <Poster item={item} />
-    {item.mediaType === "tv" && <span className="card-type" aria-hidden="true"><TelevisionIcon size={12} weight="fill" /></span>}
-    {item.rating ? <span className="card-rating"><StarIcon size={10} weight="fill" aria-hidden="true" />{item.rating.toFixed(1)}</span> : null}
+    <span className="card-art">
+      <Poster item={item} />
+      {item.mediaType === "tv" && <span className="card-type" aria-hidden="true"><TelevisionIcon size={12} weight="fill" /></span>}
+      {item.rating ? <span className="card-rating"><StarIcon size={10} weight="fill" aria-hidden="true" />{item.rating.toFixed(1)}</span> : null}
+    </span>
+    <span className="card-title">{item.title}</span>
+    <span className="card-sub">{[formatYear(item.releaseDate), item.mediaType === "tv" ? "Series" : "Movie"].filter((part) => part !== "—").join(" · ")}</span>
   </Link>
 }
 

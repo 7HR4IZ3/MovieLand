@@ -7,15 +7,23 @@ export type NativeDownloadProgress = {
   status: NativeDownloadStatus
   bytesDownloaded: number
   totalBytes: number
+  kind?: "file" | "hls"
+  fractionCompleted?: number
   speedBytesPerSecond: number
   localPath?: string
   error?: string
 }
 
+export type CapturedMediaSnapshot = { items: CapturedMediaSource[]; playerError?: string }
+
+export type CapturedMediaSource = { url: string; kind: "file" | "hls"; page: string; durationSeconds?: number }
+
 type NativeDownloadOptions = {
   id: string
   url: string
   fileName: string
+  kind?: "file" | "hls"
+  page?: string
 }
 
 type MovieLandDownloadPlugin = {
@@ -23,13 +31,16 @@ type MovieLandDownloadPlugin = {
   pause(options: { id: string }): Promise<NativeDownloadProgress>
   resume(options: { id: string }): Promise<NativeDownloadProgress>
   remove(options: { id: string }): Promise<void>
+  beginCapture(options: { embedUrl: string }): Promise<{ session: string }>
+  sources(options: { embedUrl: string; session: string }): Promise<CapturedMediaSnapshot>
+  play(options: { id: string }): Promise<void>
   list(): Promise<{ items: NativeDownloadProgress[] }>
   addListener(eventName: "downloadProgress", listener: (progress: NativeDownloadProgress) => void): Promise<PluginListenerHandle>
 }
 
 const plugin = registerPlugin<MovieLandDownloadPlugin>("MovieLandDownload")
 
-export const isNativeDownloadAvailable = Capacitor.getPlatform() === "ios" && Capacitor.isPluginAvailable("MovieLandDownload")
+export const isNativeDownloadAvailable = Capacitor.getPlatform() === "ios"
 
 export async function startNativeDownload(options: NativeDownloadOptions) {
   if (!isNativeDownloadAvailable) throw new Error("Native downloads are available in the iOS app")
@@ -68,4 +79,18 @@ export async function subscribeNativeDownloadProgress(listener: (progress: Nativ
   } catch {
     return () => undefined
   }
+}
+
+export async function capturedMediaSources(embedUrl: string, session: string): Promise<CapturedMediaSnapshot> {
+  if (!isNativeDownloadAvailable) return { items: [] }
+  return plugin.sources({ embedUrl, session })
+}
+
+export async function playNativeDownload(id: string) {
+  if (!isNativeDownloadAvailable) throw new Error("Offline playback is available in the iOS app")
+  await plugin.play({ id })
+}
+
+export async function beginMediaCapture(embedUrl: string) {
+  return plugin.beginCapture({ embedUrl })
 }

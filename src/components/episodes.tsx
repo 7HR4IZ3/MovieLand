@@ -1,10 +1,9 @@
 import { Link } from "react-router-dom"
-import { CheckIcon, PlayIcon } from "@phosphor-icons/react"
-import { SafeImage } from "./media"
+import { EpisodeGrid } from "./episode-grid"
 import { EpisodeListSkeleton } from "./states"
-import { episodeKey } from "../lib/local-state"
+import type { WatchedController } from "../lib/local-state"
 import type { MediaTitle, Season } from "../lib/types"
-import { cn, formatRuntime, tmdbImageUrl } from "../lib/utils"
+import { cn, tmdbImageUrl } from "../lib/utils"
 import type { VideoServer } from "../lib/video"
 
 type EpisodeBrowserProps = {
@@ -16,8 +15,8 @@ type EpisodeBrowserProps = {
   episodeNumber?: number
   /** Set when the URL names a server explicitly, so links keep it. */
   server?: VideoServer
-  /** Episodes already opened on this device. */
-  seen?: Set<string>
+  /** Episodes already opened on this device, with the controls the details sheet uses. */
+  watched: WatchedController
   watchMode?: boolean
 }
 
@@ -26,10 +25,10 @@ export function watchEpisodePath(tmdbId: number, seasonNumber: number, episodeNu
 }
 
 /**
- * Season chips and episode rows. Everything is a plain link, so switching
+ * Season chips and episodes. Everything is a plain link, so switching
  * season or episode works without client scripts.
  */
-export function EpisodeBrowser({ title, season, loading = false, seasonNumber, episodeNumber, server, seen, watchMode = false }: EpisodeBrowserProps) {
+export function EpisodeBrowser({ title, season, loading = false, seasonNumber, episodeNumber, server, watched, watchMode = false }: EpisodeBrowserProps) {
   const seasons = title.seasons ?? []
   const seasonLink = (next: number) => watchMode ? watchEpisodePath(title.tmdbId, next, 1, server) : `?season=${next}`
 
@@ -41,21 +40,15 @@ export function EpisodeBrowser({ title, season, loading = false, seasonNumber, e
       })}
     </nav>}
     {loading ? <EpisodeListSkeleton /> : !season ? <p className="muted-note">Episodes are unavailable right now.</p> :
-      <div className="episode-list">
-        {season.episodes.map((item) => {
-          const current = watchMode && episodeNumber === item.episodeNumber
-          const watched = !current && seen?.has(episodeKey(seasonNumber, item.episodeNumber))
-          return <Link className={cn("episode", current && "selected", watched && "seen")} key={item.id} to={watchEpisodePath(title.tmdbId, seasonNumber, item.episodeNumber, server)} aria-current={current ? "true" : undefined}>
-            <span className="episode-thumb">
-              <PlayIcon size={16} weight="fill" aria-hidden="true" />
-              <SafeImage loading="lazy" src={tmdbImageUrl(item.stillPath, "w342")} />
-              <b>{item.episodeNumber}</b>
-              {current && <span className="eq" aria-label="Playing"><i /><i /><i /></span>}
-            </span>
-            <span className="episode-name">{item.name}{item.runtime ? <small>{formatRuntime(item.runtime)}</small> : null}</span>
-            {watched && <CheckIcon className="episode-seen" size={16} aria-label="Watched" />}
-          </Link>
-        })}
-      </div>}
+      <EpisodeGrid
+        heading={title.title}
+        layout={watchMode ? "list" : "grid"}
+        seasonNumber={seasonNumber}
+        current={watchMode ? episodeNumber : undefined}
+        watched={watched}
+        episodes={season.episodes.map((item) => ({
+          number: item.episodeNumber, title: item.name, image: tmdbImageUrl(item.stillPath, "w342"), runtime: item.runtime,
+          airDate: item.airDate, overview: item.overview, rating: item.voteAverage, to: watchEpisodePath(title.tmdbId, seasonNumber, item.episodeNumber, server),
+        }))} />}
   </section>
 }

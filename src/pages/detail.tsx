@@ -46,7 +46,8 @@ function DetailContent({ title }: { title: MediaTitle }) {
   const enhanced = useContext(EnhancedContext)
   const [params] = useSearchParams()
   const { toggle, has } = useMyList()
-  const { seen, last } = useWatched(title.tmdbId)
+  const watched = useWatched(title.tmdbId)
+  const { last } = watched
   // The season lives in the URL, so the chips are plain links that also work without scripts.
   const seasonNumber = positiveParam(params.get("season"), title.seasons?.[0]?.seasonNumber ?? 1)
   const [season, setSeason] = useState<Season | null>(serverData.season?.tmdbId === title.tmdbId ? serverData.season : null)
@@ -92,18 +93,20 @@ function DetailContent({ title }: { title: MediaTitle }) {
       </div>
     </section>
 
-    <div className="detail-body">
-      {(title.overview || title.genres.length > 0) && <section className="about" aria-label="About">
+    <div className={cn("detail-body", title.mediaType === "tv" && "detail-split")}>
+      {(title.overview || title.genres.length > 0) && <section className="about detail-about" aria-label="About">
         {title.genres.length > 0 && <div className="chips">{title.genres.map((genre) => <span key={genre}>{genre}</span>)}</div>}
         {/* The overview is clamped until tapped; <details> keeps that working without scripts. */}
         {title.overview && <details className="overview"><summary>{title.overview}</summary></details>}
       </section>}
 
-      {title.mediaType === "tv" && <EpisodeBrowser title={title} season={season} loading={seasonLoading} seasonNumber={seasonNumber} seen={seen} />}
-      <Trailers title={title} />
-      <Cast title={title} />
+      {title.mediaType === "tv" && <div className="detail-episodes"><EpisodeBrowser title={title} season={season} loading={seasonLoading} seasonNumber={seasonNumber} watched={watched} /></div>}
+      <div className="detail-extras">
+        <Trailers title={title} />
+        <Cast title={title} />
       {title.images?.length ? <section className="strip" aria-label="Images"><h2 className="section-title">Images</h2><div className="strip-track">{title.images.slice(0, 10).map((image) => <SafeImage className="still" loading="lazy" key={image.filePath} src={tmdbImageUrl(image.filePath, "w500")} />)}</div></section> : null}
       {title.recommendations?.length ? <section className="similar" aria-label="More like this"><h2 className="section-title">More like this</h2><PosterGrid items={title.recommendations.slice(0, 18)} /></section> : null}
+      </div>
     </div>
   </div>
 }

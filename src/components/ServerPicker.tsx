@@ -50,13 +50,13 @@ export function ServerPicker({ value, hrefFor, onSelect, disabled = false, busy 
         const selected = server.id === value
         const content = <>
           <span className="swatch" style={{ "--hue": server.hue } as CSSProperties} aria-hidden="true">{server.label[0]}</span>
-          <span className="picker-name">{server.label}</span>
+          <span className="picker-name">{server.label}{server.unavailableReason && <small className="picker-unavailable">Unavailable</small>}</span>
           {busy === server.id ? <Spinner label={`Loading ${server.label}`} className="spinner-sm" /> : selected ? <CheckIcon size={16} weight="bold" aria-label="Selected" /> : null}
         </>
         return <li key={server.id}>
-          {hrefFor && !disabled
+          {hrefFor && !disabled && !server.unavailableReason
             ? <Link className={cn("picker-option", selected && "selected")} to={hrefFor(server.id)} replace onClick={() => pick(server.id)} aria-current={selected ? "true" : undefined}>{content}</Link>
-            : <button className={cn("picker-option", selected && "selected")} type="button" disabled={disabled || selected || Boolean(busy)} onClick={() => pick(server.id)} aria-pressed={selected}>{content}</button>}
+            : <button className={cn("picker-option", selected && "selected")} type="button" title={server.unavailableReason} disabled={disabled || selected || Boolean(busy) || Boolean(server.unavailableReason)} onClick={() => pick(server.id)} aria-pressed={selected}>{content}</button>}
         </li>
       })}
     </ul>

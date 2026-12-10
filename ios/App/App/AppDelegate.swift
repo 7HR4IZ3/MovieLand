@@ -7,7 +7,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
 
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Override point for customization after application launch.
+        _ = MovieLandDownloads.shared
         return true
     }
 
@@ -16,12 +16,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         handleEventsForBackgroundURLSession identifier: String,
         completionHandler: @escaping () -> Void
     ) {
-        guard identifier == "com.movieland.app.downloads" else {
+        guard [MovieLandDownloads.fileSessionID, MovieLandDownloads.hlsSessionID].contains(identifier) else {
             completionHandler()
             return
         }
-        MovieLandDownloadPlugin.backgroundEventsCompletion = completionHandler
-        MovieLandDownloadPlugin.shared.reconnectDownloads()
+        MovieLandDownloads.shared.completions[identifier] = completionHandler
     }
 
     func applicationWillResignActive(_ application: UIApplication) {

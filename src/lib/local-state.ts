@@ -1,7 +1,8 @@
+import { App as CapacitorApp } from "@capacitor/app"
 import { useCallback, useEffect, useState } from "react"
 import { subscribeProviderDownloads } from "./download-service"
 import type { MediaType } from "./types"
-import { listNativeDownloads, subscribeNativeDownloadProgress, type NativeDownloadProgress } from "./native-download"
+import { isNativeDownloadAvailable, listNativeDownloads, subscribeNativeDownloadProgress, type NativeDownloadProgress } from "./native-download"
 
 const LIST_KEY = "movieland:list"
 const PROGRESS_KEY = "movieland:progress"
@@ -27,6 +28,8 @@ export type DownloadItem = {
   fileUrl?: string
   progressPercent?: number
   durationSeconds?: number
+  kind?: "file" | "hls"
+  fractionCompleted?: number
   sourceType?: "embed" | "direct"
   status: DownloadStatus
   createdAt: number
@@ -87,10 +90,47 @@ export function useWatched(tmdbId: number) {
     write(WATCHED_KEY, all)
     setRecord(next)
   }, [tmdbId])
+  // Edits that do not change which episode was opened last: used by the episode details sheet.
+  const edit = useCallback((change: (seen: Set<string>) => void) => {
+    const all = read<Record<string, WatchedRecord>>(WATCHED_KEY, {})
+    const current = all[String(tmdbId)] ?? { last: "", seen: [] }
+    const seen = new Set(current.seen)
+    change(seen)
+    const next: WatchedRecord = { last: current.last, seen: [...seen].slice(-MAX_SEEN) }
+    all[String(tmdbId)] = next
+    write(WATCHED_KEY, all)
+    setRecord(next)
+  }, [tmdbId])
+  const unmark = useCallback((seasonNumber: number, episodeNumber: number) => edit((seen) => { seen.delete(episodeKey(seasonNumber, episodeNumber)) }), [edit])
+  const markSeen = useCallback((seasonNumber: number, episodeNumber: number) => edit((seen) => { seen.add(episodeKey(seasonNumber, episodeNumber)) }), [edit])
+  const markUpTo = useCallback((seasonNumber: number, episodeNumber: number) => edit((seen) => { for (let n = 1; n <= episodeNumber; n++) seen.add(episodeKey(seasonNumber, n)) }), [edit])
   const seen = new Set(record?.seen ?? [])
   const [season, episode] = (record?.last ?? "").split(":").map(Number)
   const last = record && Number.isInteger(season) && Number.isInteger(episode) ? { seasonNumber: season, episodeNumber: episode } : null
-  return { seen, last, mark }
+  return { seen, last, mark, markSeen, unmark, markUpTo }
+}
+
+export type WatchedController = ReturnType<typeof useWatched>
+
+export type ContinueEntry = { id: number; seasonNumber: number; episodeNumber: number }
+
+/**
+ * Series and anime opened on this device, most recent first. Anime ids are stored negated (see anime.ts), so a
+ * negative id is an anime. Read after mount so server and client markup match.
+ */
+export function useContinueWatching(limit = 10) {
+  const [entries, setEntries] = useState<ContinueEntry[]>([])
+  useEffect(() => {
+    const all = read<Record<string, WatchedRecord>>(WATCHED_KEY, {})
+    const next: ContinueEntry[] = []
+    for (const [id, record] of Object.entries(all).reverse()) {
+      const [seasonNumber, episodeNumber] = record.last.split(":").map(Number)
+      if (Number.isInteger(seasonNumber) && Number.isInteger(episodeNumber) && Number(id) !== 0) next.push({ id: Number(id), seasonNumber, episodeNumber })
+      if (next.length >= limit) break
+    }
+    setEntries(next)
+  }, [limit])
+  return entries
 }
 
 export function useProgress(tmdbId: number, episodeNumber?: number) {
@@ -113,6 +153,7 @@ function makeDownloadId() {
 function normalizeDownload(item: Partial<DownloadItem> & Pick<DownloadItem, "id" | "tmdbId" | "mediaType" | "title" | "server" | "url" | "createdAt">): DownloadItem {
   return {
     ...item,
+    engine: item.engine ?? (isNativeDownloadAvailable && item.sourceType === "direct" ? "native" : undefined),
     status: item.engine === "server" ? "failed" : item.status ?? "queued",
     ...(item.engine === "server" ? { fileUrl: undefined, error: "This local worker download is no longer available. Request the file again from the player." } : {}),
     updatedAt: item.updatedAt ?? item.createdAt,
@@ -127,6 +168,8 @@ function applyNativeProgress(item: DownloadItem, update: NativeDownloadProgress)
   return normalizeDownload({
     ...item,
     status: update.status === "finished" ? "completed" : update.status,
+    kind: update.kind ?? item.kind,
+    fractionCompleted: update.fractionCompleted,
     bytesDownloaded: update.bytesDownloaded,
     totalBytes: update.totalBytes,
     speedBytesPerSecond: update.speedBytesPerSecond,
@@ -158,15 +201,23 @@ export function useDownloads() {
       if (!active) cleanup()
       else unsubscribe = cleanup
     })
-    listNativeDownloads().then((updates) => {
+    const refresh = () => { void listNativeDownloads().then((updates) => {
       if (!active || !updates.length) return
+      const byId = new Map(updates.map((update) => [update.id, update]))
       setItems((current) => current.map((item) => {
-        const update = updates.find((candidate) => candidate.id === item.id)
+        const update = byId.get(item.id)
         return update ? applyNativeProgress(item, update) : item
       }))
-    })
+    }) }
+    refresh()
+    const visibility = () => { if (document.visibilityState === "visible") refresh() }
+    document.addEventListener("visibilitychange", visibility)
+    const appListener = CapacitorApp.addListener("appStateChange", ({ isActive }) => { if (isActive) refresh() })
+
     return () => {
       active = false
+      document.removeEventListener("visibilitychange", visibility)
+      void appListener.then((listener) => listener.remove())
       unsubscribe()
     }
   }, [])
@@ -193,7 +244,7 @@ export function useDownloads() {
   const addDownload = useCallback((input: Omit<DownloadItem, "id" | "status" | "createdAt" | "updatedAt" | "bytesDownloaded" | "totalBytes" | "speedBytesPerSecond">) => {
     const now = Date.now()
     const item = normalizeDownload({ ...input, id: makeDownloadId(), status: input.sourceType === "direct" ? "queued" : "waiting", createdAt: now, updatedAt: now, bytesDownloaded: 0, totalBytes: 0, speedBytesPerSecond: 0 })
-    setItems((current) => [item, ...current.filter((entry) => !(entry.tmdbId === item.tmdbId && entry.mediaType === item.mediaType && entry.seasonNumber === item.seasonNumber && entry.episodeNumber === item.episodeNumber && entry.engine === item.engine))])
+    setItems((current) => [item, ...current])
     return item
   }, [])
 

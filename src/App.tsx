@@ -7,6 +7,7 @@ import { CatalogDataContext, EnhancedContext } from "./lib/app-context"
 import type { ServerCatalogData } from "./lib/catalog-data"
 import { maybeShowMovieLandInterstitial } from "./lib/admob"
 import { cn } from "./lib/utils"
+import { AnimeDetailPage, AnimeHomePage, AnimeWatchPage } from "./pages/anime"
 import { BrowsePage, DiscoverPage } from "./pages/discover"
 import { DetailPage } from "./pages/detail"
 import { DownloadsPage, MyListPage } from "./pages/library"
@@ -50,6 +51,9 @@ function App() {
   const immersive = location.pathname.startsWith("/watch/") || /^\/watchparty\/.+/.test(location.pathname)
   const routes = <Routes key={location.pathname}>
     <Route path="/" element={<DiscoverPage />} />
+    <Route path="/anime" element={<AnimeHomePage />} />
+    <Route path="/anime/:id" element={<AnimeDetailPage />} />
+    <Route path="/watch/anime/:id" element={<AnimeWatchPage />} />
     <Route path="/privacy" element={<PrivacyPolicyPage />} />
     <Route path="/search" element={<SearchPage />} />
     <Route path="/my-list" element={<MyListPage />} />
