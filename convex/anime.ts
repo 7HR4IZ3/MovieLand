@@ -1,6 +1,6 @@
 import { v } from "convex/values"
 import { action } from "./_generated/server"
-import { findShow, parseMedia, SourceError, watchPage, type EpisodeMedia } from "./lib/miruro"
+import { findShow, parseDownloadLinks, parseMedia, SourceError, watchPage, type DownloadLink, type EpisodeMedia } from "./lib/miruro"
 
 export type AnimeSourcesResult = {
   /** Miruro's id for the show; pass it back to skip the search on the next episode. */
@@ -39,6 +39,41 @@ export const sources = action({
       return media ? { showId, hasDub, media } : { showId, hasDub, media: null, reason: "no-source" }
     } catch (error) {
       return { hasDub: false, media: null, reason: error instanceof SourceError && error.blocked ? "blocked" : "error" }
+    }
+  },
+})
+
+export type AnimeDownloadsResult = {
+  showId?: string
+  links: DownloadLink[]
+  reason?: "blocked" | "not-found" | "no-source" | "error"
+}
+
+/**
+ * Download links for one episode (direct MP4 files and provider download pages). Nothing is downloaded or stored by
+ * MovieLand: the client opens the links in the browser.
+ */
+export const downloads = action({
+  args: {
+    anilistId: v.number(),
+    titles: v.array(v.string()),
+    episode: v.number(),
+    mode: v.union(v.literal("sub"), v.literal("dub")),
+    showId: v.optional(v.string()),
+  },
+  handler: async (_ctx, args): Promise<AnimeDownloadsResult> => {
+    if (!Number.isInteger(args.episode) || args.episode < 1 || args.titles.length > 5) return { links: [], reason: "error" }
+    try {
+      let showId = args.showId
+      if (!showId) {
+        const show = await findShow(args.anilistId, args.titles.slice(0, 3))
+        if (!show) return { links: [], reason: "not-found" }
+        showId = show.id
+      }
+      const links = parseDownloadLinks(await watchPage(showId, args.episode), args.mode)
+      return links.length ? { showId, links } : { showId, links, reason: "no-source" }
+    } catch (error) {
+      return { links: [], reason: error instanceof SourceError && error.blocked ? "blocked" : "error" }
     }
   },
 })

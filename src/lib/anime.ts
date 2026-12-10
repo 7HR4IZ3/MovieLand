@@ -185,3 +185,18 @@ export function animeWatchPath(id: number, episode: number, mode?: AnimeMode) {
 
 /** Anime ids share the watch-history store with TMDB ids, so they are stored negated to never collide. */
 export const animeHistoryId = (id: number) => -id
+
+/** Miruro's id for a show, remembered so the next episode skips the search. Shared by playback and downloads. */
+export const miruroShowIds = new Map<number, string>()
+
+export type DownloadLink = { kind: "file" | "page"; label: string; url: string; provider: string; quality?: string; size?: string }
+
+/** Download links (direct files and provider pages) for one episode. Nothing is saved by the app; the links open in the browser. */
+export async function getAnimeDownloads(anime: Pick<AnimeTitle, "id" | "title" | "native">, episode: number, mode: AnimeMode): Promise<{ links: DownloadLink[]; reason?: string }> {
+  const { callConvexAction, isConvexConfigured } = await import("./convex")
+  if (!isConvexConfigured) return { links: [], reason: "not-configured" }
+  const titles = [...new Set([anime.title, anime.native].filter((value): value is string => Boolean(value)))]
+  const result = await callConvexAction<{ showId?: string; links: DownloadLink[]; reason?: string }>("anime:downloads", { anilistId: anime.id, titles, episode, mode, showId: miruroShowIds.get(anime.id) })
+  if (result.showId) miruroShowIds.set(anime.id, result.showId)
+  return { links: result.links, reason: result.reason }
+}

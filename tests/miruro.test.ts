@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { evaluateState, literalAfter } from "../convex/lib/js-state"
-import { chooseShow, parseEpisodes, parseMedia, parseSearch, type MiruroShow } from "../convex/lib/miruro"
+import { chooseShow, parseDownloadLinks, parseEpisodes, parseMedia, parseSearch, type MiruroShow } from "../convex/lib/miruro"
 
 
 describe("JS state reader", () => {
@@ -37,5 +37,15 @@ describe("Miruro parsing", () => {
     expect(media.streams[1].headers).toEqual({ Referer: "r" })
     expect(media.streams[1].skipTimes).toEqual([{ kind: "intro", start: 0, end: 90 }, { kind: "outro", start: 1300, end: 1400 }])
     expect(parseMedia(html, "dub")).toBeNull()
+  })
+})
+
+describe("download links", () => {
+  const html = `<script>(function(a){return {tracks:[{track:"ssub",providers:[{provider:"sun",servers:[{server:"s",streams:[{url:"https://h/x.m3u8",format:"hls"}]}],downloads:[{url:"https://ultra.example/d/1",quality:null,size:null,fansub:null},{url:"http://insecure.example/d/2"}]}]},{track:"sub",providers:[{provider:"knob",servers:[{server:"k",streams:[{url:"https://cdn.example/sd",format:"mp4",quality:"SD"},{url:"https://cdn.example/hd",format:"mp4",quality:"HD"},{url:"javascript:alert(1)",format:"mp4"}]}],downloads:[]}]},{track:"dub",providers:[{provider:"sun",servers:[],downloads:[{url:"https://ultra.example/d/dub"}]}]}]}}(Array(1)))</script>`
+  test("lists direct files best-quality first, then pages, https only", () => {
+    expect(parseDownloadLinks(html, "sub").map((l) => `${l.kind}:${l.url}`)).toEqual(["file:https://cdn.example/hd", "file:https://cdn.example/sd", "page:https://ultra.example/d/1"])
+  })
+  test("dub only returns dub links", () => {
+    expect(parseDownloadLinks(html, "dub").map((l) => l.url)).toEqual(["https://ultra.example/d/dub"])
   })
 })

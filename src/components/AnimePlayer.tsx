@@ -4,7 +4,7 @@ import { Spinner } from "./states"
 import { Button } from "./ui/button"
 import { callConvexAction, isConvexConfigured } from "../lib/convex"
 import { activeSkip, formatClock, nextSpeed, resumePosition, seekTarget, shouldSaveProgress, skipLabel, tapZone } from "../lib/anime-player-logic"
-import type { AnimeMode, AnimeTitle } from "../lib/anime"
+import { miruroShowIds as showIds, type AnimeMode, type AnimeTitle } from "../lib/anime"
 import { useProgress } from "../lib/local-state"
 import { parseSubtitles, toWebVtt } from "../lib/subtitles"
 import { cn } from "../lib/utils"
@@ -13,7 +13,6 @@ type SubtitleTrack = { language: string; label: string; url: string; default: bo
 type Stream = { provider: string; server: string; url: string; hls: boolean; subtitles: SubtitleTrack[]; skipTimes: Array<{ kind: "intro" | "outro" | "recap" | "other"; start: number; end: number }> }
 type SourcesResult = { showId?: string; hasDub: boolean; media: { mode: AnimeMode; hardSub: boolean; streams: Stream[] } | null; reason?: string }
 
-const showIds = new Map<number, string>()
 
 type Props = {
   anime: AnimeTitle

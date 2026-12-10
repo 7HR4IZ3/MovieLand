@@ -101,6 +101,50 @@ export function parseMedia(html: string, mode: "sub" | "dub"): EpisodeMedia | nu
   return null
 }
 
+export type DownloadLink = {
+  /** "file" is a direct video file; "page" is the provider's own download page. */
+  kind: "file" | "page"
+  label: string
+  url: string
+  provider: string
+  quality?: string
+  size?: string
+}
+
+const QUALITY_ORDER = ["HD", "HQ", "SD"]
+const isHttps = (url: unknown): url is string => typeof url === "string" && /^https:\/\//i.test(url)
+
+/**
+ * Links a viewer can open to download an episode: direct MP4 files (some providers carry them next to the HLS
+ * streams) and the providers' own download pages. Nothing is fetched or stored; these are only handed back.
+ */
+export function parseDownloadLinks(html: string, mode: "sub" | "dub"): DownloadLink[] {
+  const state = evaluateState(html, "tracks:[")
+  const node = findDeep(state, (n) => n && typeof n === "object" && !Array.isArray(n) && "tracks" in n)
+  if (!node) throw new SourceError("No sources on this page")
+  const kinds = mode === "dub" ? ["dub"] : ["ssub", "sub"]
+  const files: DownloadLink[] = [], pages: DownloadLink[] = []
+  const seen = new Set<string>()
+  for (const kind of kinds) {
+    const track = (node.tracks ?? []).find((t: Json) => t.track === kind)
+    for (const provider of track?.providers ?? []) {
+      for (const server of provider.servers ?? []) for (const stream of server.streams ?? []) {
+        const direct = String(stream.format ?? "").toLowerCase() === "mp4" || String(stream.url).split("?")[0].toLowerCase().endsWith(".mp4")
+        if (!direct || !isHttps(stream.url) || seen.has(stream.url)) continue
+        seen.add(stream.url)
+        files.push({ kind: "file", label: `MP4${stream.quality ? ` · ${stream.quality}` : ""}`, url: stream.url, provider: provider.provider, quality: stream.quality ?? undefined })
+      }
+      for (const item of provider.downloads ?? []) {
+        if (!isHttps(item?.url) || seen.has(item.url)) continue
+        seen.add(item.url)
+        pages.push({ kind: "page", label: `${item.fansub ? `${item.fansub} download page` : "Download page"}${pages.length ? ` ${pages.length + 1}` : ""}`, url: item.url, provider: provider.provider, quality: item.quality ?? undefined, size: item.size ?? undefined })
+      }
+    }
+  }
+  files.sort((a, b) => (QUALITY_ORDER.indexOf(a.quality ?? "") + 1 || 99) - (QUALITY_ORDER.indexOf(b.quality ?? "") + 1 || 99))
+  return [...files, ...pages]
+}
+
 async function page(url: string): Promise<string> {
   let response: Response
   try { response = await fetch(url, { headers: { "User-Agent": MIRURO_USER_AGENT, Accept: "text/html" } }) }

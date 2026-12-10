@@ -1,6 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
-import { ArrowLeftIcon, ArrowRightIcon, ArrowUpRightIcon, CaretLeftIcon, CaretRightIcon, CheckIcon, MagnifyingGlassIcon, PlayIcon, SkipBackIcon, SkipForwardIcon, StarIcon } from "@phosphor-icons/react"
+import { ArrowLeftIcon, ArrowRightIcon, ArrowUpRightIcon, DownloadSimpleIcon, CaretLeftIcon, CaretRightIcon, CheckIcon, MagnifyingGlassIcon, PlayIcon, SkipBackIcon, SkipForwardIcon, StarIcon } from "@phosphor-icons/react"
+import { AnimeDownloadSheet } from "../components/AnimeDownloadSheet"
 import { AnimePlayer } from "../components/AnimePlayer"
 import { EpisodeGrid } from "../components/episode-grid"
 import { HeroCarousel, type HeroSlide } from "../components/home"
@@ -112,7 +113,9 @@ function episodeNumbers(anime: AnimeTitle, details?: Map<number, AnimeEpisode>) 
 }
 
 function AnimeEpisodes({ anime, details, watched, layout, current, mode }: { anime: AnimeTitle; details?: Map<number, AnimeEpisode>; watched: WatchedController; layout: "grid" | "list"; current?: number; mode?: AnimeMode }) {
-  return <EpisodeGrid
+  const [downloadFor, setDownloadFor] = useState<number | null>(null)
+  return <><EpisodeGrid
+    onDownload={(item) => setDownloadFor(item.number)}
     heading={anime.title}
     layout={layout}
     seasonNumber={1}
@@ -122,6 +125,7 @@ function AnimeEpisodes({ anime, details, watched, layout, current, mode }: { ani
       const item = details?.get(number)
       return { number, title: item?.title ?? `Episode ${number}`, image: item?.image, runtime: item?.runtime, airDate: item?.airDate, overview: item?.overview, to: animeWatchPath(anime.id, number, mode) }
     })} />
+    {downloadFor !== null && <AnimeDownloadSheet anime={anime} episode={downloadFor} mode={mode ?? "sub"} onClose={() => setDownloadFor(null)} />}</>
 }
 
 export function AnimeDetailPage() {
@@ -179,6 +183,7 @@ export function AnimeWatchPage() {
   const [playerLoading, setPlayerLoading] = useState(true)
   // Set when the direct player cannot run (no source, blocked, no backend); the embedded player takes over.
   const [backup, setBackup] = useState<string | null>(null)
+  const [downloading, setDownloading] = useState(false)
   const item = anime.data
   const embedUrl = item ? buildAnimeEmbedUrl(item, episodeNumber, mode) : undefined
 
@@ -217,6 +222,7 @@ export function AnimeWatchPage() {
         <Link className={buttonVariants({ variant: "soft", size: "icon" })} to={`/anime/${id}`} aria-label="Back to details" title="Back"><ArrowLeftIcon /></Link>
         <div className="watch-tools">
           <Link className={buttonVariants({ variant: "soft", size: "icon" })} to={link(episodeNumber, other)} replace aria-label={`Switch to ${other}`} title={`Switch to ${other === "dub" ? "English dub" : "subtitles"}`}>{other === "dub" ? "DUB" : "SUB"}</Link>
+          <Button variant="soft" size="icon" aria-label="Download" title="Download" disabled={!enhanced || !item} onClick={() => setDownloading(true)}><DownloadSimpleIcon /></Button>
           {embedUrl && <a className={buttonVariants({ variant: "soft", size: "icon" })} href={embedUrl} target="_blank" rel="noreferrer" aria-label="Open in new tab" title="Open in new tab"><ArrowUpRightIcon /></a>}
         </div>
       </div>
@@ -231,6 +237,7 @@ export function AnimeWatchPage() {
         </div>
       </div>
     </div>
+    {downloading && item && <AnimeDownloadSheet anime={item} episode={episodeNumber} mode={mode} onClose={() => setDownloading(false)} />}
     {item && <aside className="watch-side" aria-label="Episodes"><section className="episodes episodes-watch"><AnimeEpisodes anime={item} details={details.data} watched={watched} layout="list" current={episodeNumber} mode={params.get("mode") ? mode : undefined} /></section></aside>}
   </div>
 }

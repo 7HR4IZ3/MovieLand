@@ -1,6 +1,6 @@
 import { useContext, useEffect, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
-import { CheckIcon, DotsThreeIcon, PlayIcon, StarIcon, XIcon } from "@phosphor-icons/react"
+import { CheckIcon, DotsThreeIcon, DownloadSimpleIcon, PlayIcon, StarIcon, XIcon } from "@phosphor-icons/react"
 import { SafeImage } from "./media"
 import { Button, buttonVariants } from "./ui/button"
 import { EnhancedContext } from "../lib/app-context"
@@ -39,6 +39,8 @@ type Props = {
   layout: "grid" | "list"
   /** The episode that is playing (watch page). */
   current?: number
+  /** When set, the details sheet offers a Download action. */
+  onDownload?: (item: EpisodeCardData) => void
 }
 
 /**
@@ -46,7 +48,7 @@ type Props = {
  * (a 1,000-episode anime is paged, not dumped) and a details sheet with the overview and watched controls.
  * Without client scripts every episode is a plain link and all of them are listed.
  */
-export function EpisodeGrid({ heading, episodes, seasonNumber, watched, layout, current }: Props) {
+export function EpisodeGrid({ heading, episodes, seasonNumber, watched, layout, current, onDownload }: Props) {
   const enhanced = useContext(EnhancedContext)
   const [sheet, setSheet] = useState<EpisodeCardData | null>(null)
   const lastNumber = watched.last?.seasonNumber === seasonNumber ? watched.last.episodeNumber : undefined
@@ -116,7 +118,7 @@ export function EpisodeGrid({ heading, episodes, seasonNumber, watched, layout, 
         </li>
       })}
     </ul>
-    {sheet && <EpisodeSheet heading={heading} item={sheet} seasonNumber={seasonNumber} watched={watched} aired={hasAired(sheet.airDate)} onClose={() => setSheet(null)} />}
+    {sheet && <EpisodeSheet heading={heading} item={sheet} seasonNumber={seasonNumber} watched={watched} aired={hasAired(sheet.airDate)} onDownload={onDownload} onClose={() => setSheet(null)} />}
   </div>
 }
 
@@ -131,7 +133,7 @@ function UpNext({ item, label, seasonNumber, resume }: { item: EpisodeCardData; 
   </Link>
 }
 
-function EpisodeSheet({ heading, item, seasonNumber, watched, aired, onClose }: { heading: string; item: EpisodeCardData; seasonNumber: number; watched: WatchedController; aired: boolean; onClose: () => void }) {
+function EpisodeSheet({ heading, item, seasonNumber, watched, aired, onDownload, onClose }: { heading: string; item: EpisodeCardData; seasonNumber: number; watched: WatchedController; aired: boolean; onDownload?: (item: EpisodeCardData) => void; onClose: () => void }) {
   const seen = watched.seen.has(episodeKey(seasonNumber, item.number))
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose() }
@@ -156,6 +158,7 @@ function EpisodeSheet({ heading, item, seasonNumber, watched, aired, onClose }: 
         <p className="sheet-text">{item.overview || "No description yet."}</p>
         <div className="sheet-actions">
           {aired ? <Link className={buttonVariants({ variant: "solid", size: "md" })} to={item.to} onClick={onClose}><PlayIcon weight="fill" /> Play</Link> : <p className="muted-note">This episode has not aired yet.</p>}
+          {aired && onDownload && <Button variant="soft" onClick={() => { onClose(); onDownload(item) }}><DownloadSimpleIcon /> Download</Button>}
           <Button variant="soft" onClick={() => { if (seen) watched.unmark(seasonNumber, item.number); else watched.markSeen(seasonNumber, item.number) }}><CheckIcon /> {seen ? "Mark as not watched" : "Mark as watched"}</Button>
           <Button variant="soft" onClick={() => { watched.markUpTo(seasonNumber, item.number); onClose() }}>Mark watched up to here</Button>
         </div>
