@@ -3,6 +3,7 @@ import { ArrowsInIcon, ArrowsOutIcon, SubtitlesIcon, GaugeIcon, PauseIcon, PlayI
 import { Spinner } from "./states"
 import { Button } from "./ui/button"
 import { callConvexAction, isConvexConfigured } from "../lib/convex"
+import { getFlowStreams } from "../lib/aniflow"
 import { activeSkip, formatClock, nextSpeed, resumePosition, seekTarget, shouldSaveProgress, skipLabel, tapZone } from "../lib/anime-player-logic"
 import { miruroShowIds as showIds, type AnimeMode, type AnimeTitle } from "../lib/anime"
 import { useProgress } from "../lib/local-state"
@@ -56,17 +57,25 @@ export function AnimePlayer({ anime, episode, mode, progressId, onUnavailable, o
   useEffect(() => {
     let live = true
     setStreams(null); setIndex(0); setLoading(true); setSubtitle(-1); setTime(0); setDuration(0)
-    if (!isConvexConfigured) { onUnavailableRef.current("not-configured"); return }
     const titles = [anime.title, anime.native].filter((value): value is string => Boolean(value))
-    callConvexAction<SourcesResult>("anime:sources", { anilistId: anime.id, titles: [...new Set(titles)], episode, mode, showId: showIds.get(anime.id) })
-      .then((result) => {
-        if (!live) return
-        if (result.showId) showIds.set(anime.id, result.showId)
-        if (!result.media?.streams.length) { onUnavailableRef.current(result.reason ?? "no-source"); return }
-        setStreams(result.media.streams)
-      })
-      .catch(() => { if (live) onUnavailableRef.current("error") })
-    return () => { live = false }
+    const abort = new AbortController()
+    // Miruro (through the backend) first; when it is refused or has nothing, the browser asks the second source directly.
+    const viaBackend = isConvexConfigured
+      ? callConvexAction<SourcesResult>("anime:sources", { anilistId: anime.id, titles: [...new Set(titles)], episode, mode, showId: showIds.get(anime.id) })
+        .then((result) => {
+          if (result.showId) showIds.set(anime.id, result.showId)
+          return { streams: result.media?.streams ?? [], reason: result.reason }
+        })
+        .catch(() => ({ streams: [] as Stream[], reason: "error" as string | undefined }))
+      : Promise.resolve({ streams: [] as Stream[], reason: "not-configured" as string | undefined })
+    viaBackend.then(async (first) => {
+      if (first.streams.length) return first.streams
+      const second = await getFlowStreams(anime.id, episode, mode, abort.signal).then((result) => result.streams as Stream[]).catch(() => [] as Stream[])
+      if (!second.length) throw new Error(first.reason ?? "no-source")
+      return second
+    }).then((found) => { if (live) setStreams(found) })
+      .catch((error: Error) => { if (live) onUnavailableRef.current(error.message || "error") })
+    return () => { live = false; abort.abort() }
   }, [anime.id, anime.title, anime.native, episode, mode])
 
   // Attach the chosen stream; on a fatal error move to the next server.

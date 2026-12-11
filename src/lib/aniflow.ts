@@ -1,0 +1,48 @@
+import type { AnimeMode } from "./anime"
+
+/**
+ * Second stream source. AniFlow is an AniList-keyed aggregator that allows browser requests, so it works when the
+ * Miruro lookup from the backend is refused (Miruro serves a Cloudflare challenge to datacenter addresses).
+ */
+const BASE = "https://api.aniflow.cc"
+
+export type FlowStream = {
+  provider: string
+  server: string
+  url: string
+  hls: boolean
+  subtitles: Array<{ language: string; label: string; url: string; default: boolean }>
+  skipTimes: Array<{ kind: "intro" | "outro"; start: number; end: number }>
+}
+
+type RawSub = { language?: string; label?: string; url?: string; subtitleUrl?: string; default?: boolean; isDefault?: boolean }
+type RawServer = { server?: string; serverName?: string; audio?: string; videoUrl?: string; m3u8?: string; isHls?: boolean; subtitles?: RawSub[]; intro?: { start: number; end: number } | null; outro?: { start: number; end: number } | null }
+
+const absolute = (url: string) => new URL(url, BASE).toString()
+
+export function parseFlowStreams(body: { success?: boolean; allServers?: RawServer[] }, mode: AnimeMode): FlowStream[] {
+  if (!body?.success || !Array.isArray(body.allServers)) return []
+  return body.allServers
+    .filter((server) => server.audio === mode && (server.videoUrl || server.m3u8))
+    .slice(0, 5)
+    .map((server): FlowStream => {
+      const skipTimes: FlowStream["skipTimes"] = []
+      if (server.intro && server.intro.end > server.intro.start) skipTimes.push({ kind: "intro", ...server.intro })
+      if (server.outro && server.outro.end > server.outro.start) skipTimes.push({ kind: "outro", ...server.outro })
+      const subtitles = (server.subtitles ?? [])
+        .map((sub) => ({ ...sub, link: sub.url ?? sub.subtitleUrl }))
+        // Skip the scrubbing-thumbnail track some servers list as a subtitle.
+        .filter((sub): sub is typeof sub & { link: string } => Boolean(sub.link) && !/thumbnails?\.vtt/i.test(decodeURIComponent(sub.link!)))
+        .map((sub) => ({ language: sub.language ?? "", label: sub.label ?? sub.language ?? "Subtitles", url: absolute(sub.link), default: Boolean(sub.default ?? sub.isDefault) }))
+      return { provider: "aniflow", server: server.serverName ?? server.server ?? "", url: absolute((server.videoUrl ?? server.m3u8)!), hls: server.isHls !== false, subtitles, skipTimes }
+    })
+}
+
+/** Streams for one episode, or an empty list when the source has none (or cannot be reached). */
+export async function getFlowStreams(anilistId: number, episode: number, mode: AnimeMode, signal?: AbortSignal): Promise<{ streams: FlowStream[]; hasDub: boolean }> {
+  const audio = mode === "dub" ? "en" : "jp"
+  const response = await fetch(`${BASE}/api/anime/play?anilistId=${anilistId}&episode=${episode}&audio=${audio}`, { signal })
+  if (!response.ok) return { streams: [], hasDub: false }
+  const body = await response.json()
+  return { streams: parseFlowStreams(body, mode), hasDub: Boolean(body?.hasDub) }
+}
