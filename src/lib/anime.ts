@@ -193,10 +193,14 @@ export type DownloadLink = { kind: "file" | "page"; label: string; url: string; 
 
 /** Download links (direct files and provider pages) for one episode. Nothing is saved by the app; the links open in the browser. */
 export async function getAnimeDownloads(anime: Pick<AnimeTitle, "id" | "title" | "native">, episode: number, mode: AnimeMode): Promise<{ links: DownloadLink[]; reason?: string }> {
+  const { flowDownloadLinks } = await import("./aniflow")
+  const fallback = flowDownloadLinks(anime.id, episode, mode)
   const { callConvexAction, isConvexConfigured } = await import("./convex")
-  if (!isConvexConfigured) return { links: [], reason: "not-configured" }
+  if (!isConvexConfigured) return { links: fallback }
   const titles = [...new Set([anime.title, anime.native].filter((value): value is string => Boolean(value)))]
+  // Miruro's MP4 files and provider pages come first when the backend can reach it; the direct links are always offered.
   const result = await callConvexAction<{ showId?: string; links: DownloadLink[]; reason?: string }>("anime:downloads", { anilistId: anime.id, titles, episode, mode, showId: miruroShowIds.get(anime.id) })
+    .catch(() => ({ links: [] as DownloadLink[], showId: undefined }))
   if (result.showId) miruroShowIds.set(anime.id, result.showId)
-  return { links: result.links, reason: result.reason }
+  return { links: [...result.links, ...fallback] }
 }

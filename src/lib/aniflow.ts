@@ -46,3 +46,20 @@ export async function getFlowStreams(anilistId: number, episode: number, mode: A
   const body = await response.json()
   return { streams: parseFlowStreams(body, mode), hasDub: Boolean(body?.hasDub) }
 }
+
+export type FlowDownload = { kind: "file"; label: string; url: string; provider: string; quality: string }
+
+// Servers that deliver one merged file (the default server sends audio separately and needs ffmpeg on the host).
+const DOWNLOAD_SERVERS = [["buzz", "Buzz"], ["yuri", "Yuri"], ["zuri", "Zuri"]] as const
+
+/** Direct file links for one episode. The host merges the stream into a single MPEG-TS file when the link is opened. */
+export function flowDownloadLinks(anilistId: number, episode: number, mode: AnimeMode): FlowDownload[] {
+  const audio = mode === "dub" ? "en" : "jp"
+  return DOWNLOAD_SERVERS.map(([server, name]) => ({
+    kind: "file" as const,
+    label: `${name} · 1080p · .ts`,
+    url: `${BASE}/api/download?anilistId=${anilistId}&episode=${episode}&audio=${audio}&server=${server}`,
+    provider: "aniflow",
+    quality: "1080p",
+  }))
+}
