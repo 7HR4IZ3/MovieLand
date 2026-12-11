@@ -49,3 +49,31 @@ export function formatClock(seconds: number) {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}` : `${m}:${String(r).padStart(2, "0")}`
 }
+
+/** Buffered stretches as fractions of the duration, for drawing on the seek bar. */
+export function bufferedFractions(ranges: Array<[number, number]>, duration: number): Array<[number, number]> {
+  if (!(duration > 0)) return []
+  return ranges.map(([start, end]): [number, number] => [Math.max(0, start / duration), Math.min(1, end / duration)]).filter(([start, end]) => end > start)
+}
+
+/** Cues showing at `seconds`; cue times are milliseconds. `offset` (seconds) shifts the subtitles later when positive. */
+export function activeCues<T extends { start: number; end: number }>(cues: T[], seconds: number, offset = 0) {
+  const at = (seconds - offset) * 1000
+  return cues.filter((cue) => cue.start <= at && at < cue.end)
+}
+
+/** When to offer the next episode: from the outro, or the last 30 s when the outro is unknown. */
+export function upNextFrom(skips: SkipTime[], duration: number) {
+  const outro = skips.find((skip) => skip.kind === "outro")
+  if (outro && duration > 0 && outro.start > duration * 0.5) return outro.start
+  return duration > 60 ? duration - 30 : Number.POSITIVE_INFINITY
+}
+
+/** Horizontal drag-to-seek on touch: a full-width swipe moves 90 s (or the whole episode, if shorter). */
+export function dragSeekDelta(dx: number, width: number, duration: number) {
+  if (width <= 0) return 0
+  const span = Math.min(90, duration > 0 ? duration : 90)
+  return (dx / width) * span
+}
+
+export const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max)

@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useRef, useState, type FormEvent } from "react"
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { ArrowLeftIcon, ArrowRightIcon, ArrowUpRightIcon, DownloadSimpleIcon, CaretLeftIcon, CaretRightIcon, CheckIcon, MagnifyingGlassIcon, PlayIcon, SkipBackIcon, SkipForwardIcon, StarIcon } from "@phosphor-icons/react"
 import { AnimeDownloadSheet } from "../components/AnimeDownloadSheet"
@@ -197,6 +197,11 @@ export function AnimeWatchPage() {
   }, [embedUrl, backup])
 
   const total = useMemo(() => (item ? playableEpisodeCount(item, details.data) : 0), [item, details.data])
+  const explicitMode = Boolean(params.get("mode"))
+  const pathFor = useCallback((number: number, nextMode: AnimeMode) => animeWatchPath(id, number, nextMode === "sub" && !explicitMode ? undefined : nextMode), [id, explicitMode])
+  const goNext = useCallback(() => navigate(pathFor(episodeNumber + 1, mode)), [navigate, pathFor, episodeNumber, mode])
+  const goPrev = useCallback(() => navigate(pathFor(episodeNumber - 1, mode)), [navigate, pathFor, episodeNumber, mode])
+  const switchMode = useCallback((nextMode: AnimeMode) => navigate(animeWatchPath(id, episodeNumber, nextMode), { replace: true }), [navigate, id, episodeNumber])
   if (!valid || anime.data === null) return <NotFound />
   if (anime.failed) return <div className="page"><InlineError onRetry={anime.retry} /></div>
   const current = details.data?.get(episodeNumber)
@@ -208,8 +213,9 @@ export function AnimeWatchPage() {
       <div className="stage-wrap">
         <div className="stage" aria-busy={enhanced && playerLoading}>
           {enhanced && item && !backup
-            ? <AnimePlayer key={`${id}:${episodeNumber}:${mode}`} anime={item} episode={episodeNumber} mode={mode} progressId={animeHistoryId(id)} onUnavailable={setBackup}
-                onEnded={() => { if (episodeNumber < total) navigate(link(episodeNumber + 1)) }} />
+            ? <AnimePlayer key={`${id}:${episodeNumber}:${mode}`} anime={item} episode={episodeNumber} episodeTitle={current?.title} mode={mode} progressId={animeHistoryId(id)} onUnavailable={setBackup}
+                next={episodeNumber < total ? { number: episodeNumber + 1, title: details.data?.get(episodeNumber + 1)?.title, image: details.data?.get(episodeNumber + 1)?.image } : undefined}
+                onNext={episodeNumber < total ? goNext : undefined} onPrev={episodeNumber > 1 ? goPrev : undefined} onModeChange={switchMode} />
             : enhanced && embedUrl
               ? <iframe key={embedUrl} title={`Backup player for ${item?.title ?? "anime"} episode ${episodeNumber}`} src={embedUrl} allowFullScreen allow="autoplay; fullscreen; picture-in-picture; encrypted-media" referrerPolicy="strict-origin-when-cross-origin" onLoad={() => setPlayerLoading(false)} />
               : item?.banner ? <img className="stage-poster" src={item.banner} alt="" /> : null}

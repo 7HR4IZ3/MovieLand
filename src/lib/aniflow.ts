@@ -41,7 +41,12 @@ export function parseFlowStreams(body: { success?: boolean; allServers?: RawServ
 /** Streams for one episode, or an empty list when the source has none (or cannot be reached). */
 export async function getFlowStreams(anilistId: number, episode: number, mode: AnimeMode, signal?: AbortSignal): Promise<{ streams: FlowStream[]; hasDub: boolean }> {
   const audio = mode === "dub" ? "en" : "jp"
-  const response = await fetch(`${BASE}/api/anime/play?anilistId=${anilistId}&episode=${episode}&audio=${audio}`, { signal })
+  // The service sometimes hangs instead of failing; give up after 12 s so the backup player takes over.
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 12_000)
+  signal?.addEventListener("abort", () => controller.abort(), { once: true })
+  const response = await fetch(`${BASE}/api/anime/play?anilistId=${anilistId}&episode=${episode}&audio=${audio}`, { signal: controller.signal })
+    .finally(() => clearTimeout(timer))
   if (!response.ok) return { streams: [], hasDub: false }
   const body = await response.json()
   return { streams: parseFlowStreams(body, mode), hasDub: Boolean(body?.hasDub) }
