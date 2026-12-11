@@ -125,6 +125,36 @@ export function getAnimeHome() {
   })
 }
 
+/** AniList filters for the catalog sections anime is blended into, keyed like the TMDB sections. */
+const SECTION_FILTERS: Record<string, string> = {
+  "trending-movies": "sort: TRENDING_DESC, format: MOVIE",
+  "trending-series": "sort: TRENDING_DESC, format_in: [TV, ONA]",
+  "recent-movies": "sort: START_DATE_DESC, format: MOVIE, status: FINISHED, popularity_greater: 3000",
+  "recent-series": "season: $season, seasonYear: $year, sort: POPULARITY_DESC, format_in: [TV, ONA]",
+  "popular-movies": "sort: POPULARITY_DESC, format: MOVIE",
+  "popular-series": "sort: POPULARITY_DESC, format_in: [TV, ONA]",
+  "top-rated-movies": "sort: SCORE_DESC, format: MOVIE, popularity_greater: 5000",
+  "top-rated-series": "sort: SCORE_DESC, format_in: [TV, ONA], popularity_greater: 5000",
+}
+
+export const blendedSections = Object.keys(SECTION_FILTERS)
+
+/** Anime for several catalog sections in one AniList request. Unknown sections are skipped. */
+export function getAnimeSections(keys: string[], page = 1, perPage = 8): Promise<Record<string, AnimeTitle[]>> {
+  const wanted = keys.filter((key) => key in SECTION_FILTERS)
+  if (!wanted.length) return Promise.resolve({})
+  return cached(`sections:${wanted.join(",")}:${page}:${perPage}`, async () => {
+    const { season, year } = currentSeason()
+    const alias = (key: string) => key.replace(/-/g, "_")
+    const usesSeason = wanted.some((key) => SECTION_FILTERS[key].includes("$season"))
+    const data = await anilist<Record<string, { media: Raw[] }>>(`
+      query (${usesSeason ? "$season: MediaSeason, $year: Int, " : ""}$page: Int, $perPage: Int) {
+        ${wanted.map((key) => `${alias(key)}: Page(page: $page, perPage: $perPage) { media(type: ANIME, isAdult: false, ${SECTION_FILTERS[key]}) { ${MEDIA} } }`).join("\n")}
+      }`, { ...(usesSeason ? { season, year } : {}), page, perPage })
+    return Object.fromEntries(wanted.map((key) => [key, (data[alias(key)]?.media ?? []).map(mapAnime)]))
+  })
+}
+
 export function searchAnime(query: string) {
   return cached(`search:${query.toLowerCase()}`, async () => {
     const data = await anilist<{ Page: { media: Raw[] } }>(`query ($q: String) { Page(perPage: 30) { media(type: ANIME, search: $q, sort: SEARCH_MATCH, isAdult: false) { ${MEDIA} } } }`, { q: query })

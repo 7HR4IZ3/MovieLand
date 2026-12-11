@@ -1,15 +1,16 @@
-import { useContext, useEffect, useRef, useState } from "react"
+import { useContext, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useParams, useSearchParams } from "react-router-dom"
 import { ArrowLeftIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, CheckIcon } from "@phosphor-icons/react"
 import { AdMobBanner } from "../components/AdMobBanner"
 import { AdMobNativeAdvanced } from "../components/AdMobNativeAdvanced"
 import { PosterGrid, Rail } from "../components/media"
 import { ContinueRow, HeroCarousel, TopBar, type HeroSlide } from "../components/home"
-import { animeSlide, AnimeRailView } from "./anime"
+import { animeSlide } from "./anime"
 import { HeroSkeleton, InlineError, PosterGridSkeleton, RailSkeleton } from "../components/states"
 import { buttonVariants, Button } from "../components/ui/button"
 import { CatalogDataContext, EnhancedContext } from "../lib/app-context"
-import { getAnimeHome, type AnimeRail } from "../lib/anime"
+import { blendedSections, getAnimeSections, type AnimeTitle } from "../lib/anime"
+import { mixTitles } from "../lib/aggregate"
 import { getBrowse, getDiscover, getGenreRails } from "../lib/catalog"
 import type { BrowseResponse, CatalogRail, GenreRailsResponse, MediaTitle } from "../lib/types"
 import { cn, formatYear, positiveParam, tmdbImageUrl } from "../lib/utils"
@@ -53,19 +54,22 @@ export function DiscoverPage() {
     return () => { live = false }
   }, [state, genres])
 
-  // Anime rails load after the primary rails and are optional: a failure just leaves them out.
-  const [anime, setAnime] = useState<AnimeRail[]>([])
+  // Anime from AniList is blended into the matching sections (trending, popular, top rated…) once the TMDB rails are
+  // in. It is optional: if AniList is down the rails simply stay TMDB-only.
+  const [anime, setAnime] = useState<Record<string, AnimeTitle[]>>({})
   useEffect(() => {
     if (!state) return
     let live = true
-    getAnimeHome().then((rails) => { if (live) setAnime(rails.slice(0, 2)) }).catch(() => undefined)
+    getAnimeSections(state.rails.map((rail) => rail.key)).then((sections) => { if (live) setAnime(sections) }).catch(() => undefined)
     return () => { live = false }
   }, [state])
+  const mixed = useMemo(() => new Map((state?.rails ?? []).map((rail) => [rail.key, anime[rail.key]?.length ? mixTitles(rail.items as MediaTitle[], anime[rail.key]) : undefined])), [state, anime])
 
   // A mix of what is trending: two movies, two series and, once loaded, two anime.
+  const trendingAnime = anime["trending-series"] ?? []
   const slides: HeroSlide[] = state ? [
     ...(state.rails[0]?.items.slice(0, 2) ?? []), ...(state.rails[1]?.items.slice(0, 2) ?? []),
-  ].map(titleSlide).concat((anime[0]?.items.slice(0, 2) ?? []).map(animeSlide)) : []
+  ].map(titleSlide).concat(trendingAnime.slice(0, 2).map(animeSlide)) : []
   if (failed && !state) return <div className="page"><InlineError onRetry={() => setAttempt((value) => value + 1)} /></div>
   if (!state) return <div className="page-flush"><HeroSkeleton /><RailSkeleton /></div>
   return <div className="page-flush">
@@ -75,11 +79,10 @@ export function DiscoverPage() {
     <AdMobNativeAdvanced />
     <div className="rails">
       <ContinueRow />
-      {state.rails.map((rail) => <Rail key={rail.key} rail={rail} />)}
-      {anime.map((rail) => <AnimeRailView key={`anime-${rail.key}`} rail={{ ...rail, label: `${rail.label} anime` }} />)}
+      {state.rails.map((rail) => <Rail key={rail.key} rail={rail} mixed={mixed.get(rail.key)} />)}
       {genres && genres.rails.length > 0 && <section className="rail" aria-label="Genres">
         <div className="rail-head"><h2>Browse by genre</h2></div>
-        <nav className="chip-strip">{genres.rails.map((rail) => <Link className="chip-link" key={rail.key} to={rail.href}>{rail.label}</Link>)}</nav>
+        <nav className="chip-strip"><Link className="chip-link" to="/anime">Anime</Link>{genres.rails.map((rail) => <Link className="chip-link" key={rail.key} to={rail.href}>{rail.label}</Link>)}</nav>
       </section>}
       {genres?.rails.map((rail) => <Rail key={rail.key} rail={rail} />)}
       {genresLoading && <RailSkeleton rows={2} />}
@@ -113,6 +116,17 @@ export function BrowsePage() {
     return () => { live = false }
   }, [browseCategory, genreSlug, year, page, browseKey, serverData.browse, attempt])
 
+  // The same section's anime, page for page, blended into the grid (only for sections anime fits).
+  const [anime, setAnime] = useState<AnimeTitle[]>([])
+  useEffect(() => {
+    setAnime([])
+    if (!blendedSections.includes(browseCategory)) return
+    let live = true
+    getAnimeSections([browseCategory], page, 5).then((sections) => { if (live) setAnime(sections[browseCategory] ?? []) }).catch(() => undefined)
+    return () => { live = false }
+  }, [browseCategory, page])
+  const mixed = useMemo(() => state && anime.length ? mixTitles(state.items as MediaTitle[], anime) : undefined, [state, anime])
+
   const pageLink = (target: number) => { const next = new URLSearchParams(params); next.set("page", String(target)); return `?${next}` }
   function changeYear(value: string) {
     const next = new URLSearchParams(params)
@@ -138,7 +152,7 @@ export function BrowsePage() {
     </div>
     {!genreSlug && <nav className="chip-strip chip-strip-flush" aria-label="Categories">{BROWSE_CHIPS.map(([key, label]) => <Link key={key} className={cn("chip-link", key === browseCategory && "on")} to={`/browse/${key}`} aria-current={key === browseCategory ? "page" : undefined}>{label}</Link>)}</nav>}
     {failed ? <InlineError onRetry={() => setAttempt((value) => value + 1)} /> : !state ? <PosterGridSkeleton /> : <>
-      <PosterGrid items={state.items as MediaTitle[]} />
+      <PosterGrid items={state.items as MediaTitle[]} mixed={mixed} />
       <nav className="pager" aria-label="Pages">
         {state.totalPages > 1 && <span className="pager-info">Page {state.page} of {state.totalPages.toLocaleString()}</span>}
         {page > 1 && <Link className={buttonVariants({ variant: "soft", size: "icon" })} to={pageLink(page - 1)} aria-label="Previous page" title="Previous"><CaretLeftIcon /></Link>}

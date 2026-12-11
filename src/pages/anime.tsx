@@ -5,7 +5,7 @@ import { AnimeDownloadSheet } from "../components/AnimeDownloadSheet"
 import { AnimePlayer } from "../components/AnimePlayer"
 import { EpisodeGrid } from "../components/episode-grid"
 import { HeroCarousel, type HeroSlide } from "../components/home"
-import { SafeImage } from "../components/media"
+import { AnimeCard, SafeImage } from "../components/media"
 import { EmptyState, EpisodeListSkeleton, HomeLink, InlineError, NotFound, PosterGridSkeleton, RailSkeleton, Spinner } from "../components/states"
 import { Button, buttonVariants } from "../components/ui/button"
 import { Input } from "../components/ui/input"
@@ -31,19 +31,7 @@ function useLoad<T>(key: string, load: () => Promise<T>, enabled = true) {
   return { data: current.data, failed: Boolean(current.failed), loading: enabled && !current.data && !current.failed, retry: () => { setState({ key: "" }); setAttempt((value) => value + 1) } }
 }
 
-export function AnimeCard({ item }: { item: AnimeTitle }) {
-  return <Link className="card" to={`/anime/${item.id}`} aria-label={item.title} title={item.title}>
-    <span className="card-art">
-      <span className="poster" style={item.color ? { background: item.color } : undefined}>
-        <SafeImage src={item.poster} alt={`${item.title} poster`} loading="lazy" />
-        {!item.poster && <span>{item.title}</span>}
-      </span>
-      {item.score ? <span className="card-rating"><StarIcon size={10} weight="fill" aria-hidden="true" />{item.score.toFixed(1)}</span> : null}
-    </span>
-    <span className="card-title">{item.title}</span>
-    <span className="card-sub">{[item.year, item.format?.replaceAll("_", " ")].filter(Boolean).join(" · ")}</span>
-  </Link>
-}
+export { AnimeCard }
 
 export function AnimeRailView({ rail }: { rail: AnimeRail }) {
   const track = useRef<HTMLDivElement>(null)

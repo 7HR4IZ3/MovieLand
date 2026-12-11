@@ -4,6 +4,8 @@ import { ArrowRightIcon, CaretLeftIcon, CaretRightIcon, InfoIcon, PlayIcon, Star
 import { buttonVariants, Button } from "./ui/button"
 import { EnhancedContext } from "../lib/app-context"
 import type { CatalogRail, MediaRecommendation, MediaTitle } from "../lib/types"
+import { mixedKey, type MixedItem } from "../lib/aggregate"
+import type { AnimeTitle } from "../lib/anime"
 import { cn, formatYear, tmdbImageUrl } from "../lib/utils"
 
 export type PosterItem = MediaTitle | MediaRecommendation
@@ -59,11 +61,41 @@ export function PosterCard({ item }: { item: PosterItem }) {
   </Link>
 }
 
-export function PosterGrid({ items }: { items: PosterItem[] }) {
+const SERIES_FORMATS = new Set(["TV", "TV_SHORT", "ONA"])
+function animeKind(format?: string) {
+  if (!format) return undefined
+  if (SERIES_FORMATS.has(format)) return "Series"
+  if (format === "MOVIE") return "Movie"
+  return format === "OVA" || format === "ONA" ? format : format.charAt(0) + format.slice(1).toLowerCase().replaceAll("_", " ")
+}
+
+/** An anime drawn exactly like a movie or series card, so blended lists read as one catalog. */
+export function AnimeCard({ item }: { item: AnimeTitle }) {
+  const kind = animeKind(item.format)
+  return <Link className="card" to={`/anime/${item.id}`} aria-label={item.title} title={item.title}>
+    <span className="card-art">
+      <span className="poster" style={item.color ? { background: item.color } : undefined}>
+        <SafeImage src={item.poster} alt={`${item.title} poster`} loading="lazy" />
+        {!item.poster && <span>{item.title}</span>}
+      </span>
+      {kind === "Series" && <span className="card-type" aria-hidden="true"><TelevisionIcon size={12} weight="fill" /></span>}
+      {item.score ? <span className="card-rating"><StarIcon size={10} weight="fill" aria-hidden="true" />{item.score.toFixed(1)}</span> : null}
+    </span>
+    <span className="card-title">{item.title}</span>
+    <span className="card-sub">{[item.year, kind].filter(Boolean).join(" · ")}</span>
+  </Link>
+}
+
+export function MixedCard({ entry }: { entry: MixedItem }) {
+  return entry.kind === "anime" ? <AnimeCard item={entry.item} /> : <PosterCard item={entry.item} />
+}
+
+export function PosterGrid({ items, mixed }: { items: PosterItem[]; mixed?: MixedItem[] }) {
+  if (mixed) return <div className="grid">{mixed.map((entry) => <MixedCard entry={entry} key={mixedKey(entry)} />)}</div>
   return <div className="grid">{items.map((item) => <PosterCard item={item} key={`${item.mediaType}-${item.tmdbId}`} />)}</div>
 }
 
-export function Rail({ rail, href }: { rail: Pick<CatalogRail, "key" | "label" | "items" | "href">; href?: string }) {
+export function Rail({ rail, href, mixed }: { rail: Pick<CatalogRail, "key" | "label" | "items" | "href">; href?: string; mixed?: MixedItem[] }) {
   const trackRef = useRef<HTMLDivElement>(null)
   const enhanced = useContext(EnhancedContext)
   const scroll = (direction: number) => trackRef.current?.scrollBy({ left: direction * trackRef.current.clientWidth * 0.8, behavior: "smooth" })
@@ -75,7 +107,9 @@ export function Rail({ rail, href }: { rail: Pick<CatalogRail, "key" | "label" |
         <Link className={buttonVariants({ variant: "ghost", size: "icon" })} to={href ?? rail.href ?? `/browse/${rail.key}`} aria-label={`Browse ${rail.label}`} title="Browse"><ArrowRightIcon size={18} /></Link>
       </div>
     </div>
-    <div className="rail-track" ref={trackRef}>{rail.items.map((item) => <PosterCard item={item} key={`${item.mediaType}-${item.tmdbId}`} />)}</div>
+    <div className="rail-track" ref={trackRef}>{mixed
+      ? mixed.map((entry) => <MixedCard entry={entry} key={mixedKey(entry)} />)
+      : rail.items.map((item) => <PosterCard item={item} key={`${item.mediaType}-${item.tmdbId}`} />)}</div>
   </section>
 }
 
