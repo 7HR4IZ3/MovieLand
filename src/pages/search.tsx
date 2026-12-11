@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState, type FormEvent } from "react"
+import { useContext, useEffect, useRef, useState, type FormEvent } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { ArrowRightIcon, MagnifyingGlassIcon } from "@phosphor-icons/react"
 import { PosterCard } from "../components/media"
@@ -27,10 +27,13 @@ export function SearchPage() {
   const [anime, setAnime] = useState<AnimeTitle[]>([])
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  // Server-rendered results answer only the query they were rendered for.
+  const serverQuery = useRef(serverData.search ? query : null)
 
   useEffect(() => {
     setInput(query)
-    if (serverData.search && attempt === 0) return
+    if (serverQuery.current === query && attempt === 0) return
+    serverQuery.current = null
     if (!query) { setItems([]); return }
     let live = true
     setItems(null)

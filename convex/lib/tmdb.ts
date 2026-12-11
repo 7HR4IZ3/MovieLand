@@ -75,8 +75,8 @@ export async function fetchDiscover(mediaType: "movie" | "tv", params: DiscoverP
   })
 }
 
-export async function fetchTrending(mediaType: "movie" | "tv") {
-  return tmdbFetch<TmdbListResponse>({ path: `/trending/${mediaType}/week` })
+export async function fetchTrending(mediaType: "movie" | "tv", page = 1) {
+  return tmdbFetch<TmdbListResponse>({ path: `/trending/${mediaType}/week`, params: { page } })
 }
 
 export async function fetchPopular(mediaType: "movie" | "tv", page = 1) {

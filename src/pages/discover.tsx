@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from "react"
+import { useContext, useEffect, useRef, useState } from "react"
 import { Link, useParams, useSearchParams } from "react-router-dom"
 import { ArrowLeftIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, CheckIcon } from "@phosphor-icons/react"
 import { AdMobBanner } from "../components/AdMobBanner"
@@ -96,18 +96,22 @@ export function BrowsePage() {
   const thisYear = new Date().getFullYear()
   const year = positiveParam(params.get("year"), thisYear)
   const page = positiveParam(params.get("page"), 1)
+  const browseKey = `${browseCategory}|${year}|${page}`
+  const serverKey = useRef(serverData.browse ? browseKey : null)
   const [state, setState] = useState<BrowseResponse | null>(serverData.browse ?? null)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    if (serverData.browse && attempt === 0) return
+    // Server-rendered data answers only the request it was rendered for; a new page, year or category always loads.
+    if (serverKey.current === browseKey && attempt === 0) return
+    serverKey.current = null
     let live = true
     setState(null)
     setFailed(false)
     getBrowse(browseCategory, { page, year: browseCategory === "top-250-movies" ? year : undefined, genreSlug }).then((result) => { if (live) setState(result) }).catch(() => { if (live) setFailed(true) })
     return () => { live = false }
-  }, [browseCategory, genreSlug, year, page, serverData.browse, attempt])
+  }, [browseCategory, genreSlug, year, page, browseKey, serverData.browse, attempt])
 
   const pageLink = (target: number) => { const next = new URLSearchParams(params); next.set("page", String(target)); return `?${next}` }
   function changeYear(value: string) {

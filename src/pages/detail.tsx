@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from "react"
+import { useContext, useEffect, useRef, useState } from "react"
 import { Link, useParams, useSearchParams } from "react-router-dom"
 import { ArrowLeftIcon, HeartIcon, PlayIcon, StarIcon, UsersIcon, XIcon } from "@phosphor-icons/react"
 import { EpisodeBrowser, watchEpisodePath } from "../components/episodes"
@@ -19,12 +19,15 @@ export function DetailPage({ mediaType }: { mediaType: "movie" | "tv" }) {
   const [title, setTitle] = useState<MediaTitle | null>(serverData.title?.tmdbId === id ? serverData.title : null)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  // A server-side "not found" applies only to the title it was rendered for.
+  const serverMissing = useRef(serverData.titleLoaded && !serverData.title ? id : null)
   const [missing, setMissing] = useState(Boolean(serverData.titleLoaded && !serverData.title))
 
   useEffect(() => {
     // Already have this title (from the server render or a previous load): do not blank the page.
     if ((title?.tmdbId === id || serverData.title?.tmdbId === id) && attempt === 0) return
-    if (serverData.titleLoaded && !serverData.title && attempt === 0) return
+    if (serverMissing.current === id && attempt === 0) return
+    serverMissing.current = null
     let live = true
     setTitle(null)
     setFailed(false)

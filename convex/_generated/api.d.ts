@@ -18,7 +18,6 @@ import type * as lib_jsState from "../lib/jsState.js";
 import type * as lib_miruro from "../lib/miruro.js";
 import type * as lib_normalize from "../lib/normalize.js";
 import type * as lib_tmdb from "../lib/tmdb.js";
-import type * as probe from "../probe.js";
 import type * as watchParty from "../watchParty.js";
 
 import type {
@@ -38,7 +37,6 @@ declare const fullApi: ApiFromModules<{
   "lib/miruro": typeof lib_miruro;
   "lib/normalize": typeof lib_normalize;
   "lib/tmdb": typeof lib_tmdb;
-  probe: typeof probe;
   watchParty: typeof watchParty;
 }>;
 

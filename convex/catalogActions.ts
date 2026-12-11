@@ -258,8 +258,8 @@ export async function loadBrowsePayload(category: string, options: BrowseOptions
 
   const recent = recentWindow()
   const configs: Record<string, { label: string; mediaType: "movie" | "tv"; load: () => Promise<TmdbPagedListResponse> }> = {
-    "trending-movies": { label: "Trending Movies", mediaType: "movie", load: () => fetchTrending("movie") },
-    "trending-series": { label: "Trending Series", mediaType: "tv", load: () => fetchTrending("tv") },
+    "trending-movies": { label: "Trending Movies", mediaType: "movie", load: () => fetchTrending("movie", page) },
+    "trending-series": { label: "Trending Series", mediaType: "tv", load: () => fetchTrending("tv", page) },
     "recent-movies": { label: "Recent Movies", mediaType: "movie", load: () => fetchRecent("movie", recent.from, recent.to, page) },
     "recent-series": { label: "Recent Series", mediaType: "tv", load: () => fetchRecent("tv", recent.from, recent.to, page) },
     "popular-movies": { label: "Popular Movies", mediaType: "movie", load: () => fetchPopular("movie", page) },

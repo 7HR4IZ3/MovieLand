@@ -268,7 +268,7 @@ export const browse = action({
   returns: browsePayload,
   handler: async (ctx, args): Promise<BrowsePayload> => {
     const recent = args.category.startsWith("recent-") ? recentWindow().key : ""
-    const key = cacheKey("browse", `${args.category}:${args.page ?? 1}:${args.year ?? ""}:${args.genreSlug ?? ""}:${recent}`)
+    const key = cacheKey("browse", `v2:${args.category}:${args.page ?? 1}:${args.year ?? ""}:${args.genreSlug ?? ""}:${recent}`)
     const cached: { payload: BrowsePayload; expiresAt: number } | null = await ctx.runQuery(internal.catalog.getCachedDiscoveryInternal, { key })
     if (cached && cached.expiresAt > Date.now()) return cached.payload
     const payload = await loadBrowsePayload(args.category, args)

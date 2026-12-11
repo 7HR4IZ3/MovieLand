@@ -46,6 +46,21 @@ const SIZES: Array<[PlayerPrefs["subtitleSize"], string]> = [["s", "Small"], ["m
 const HIDE_AFTER = 2800
 const COUNTDOWN = 6
 
+const SERVER_KEY = "movieland:player-servers"
+type ServerScore = Record<string, number>
+const readScores = (): ServerScore => { try { return JSON.parse(localStorage.getItem(SERVER_KEY) ?? "{}") } catch { return {} } }
+/** Servers that worked recently go first, ones that failed go last. */
+function rememberServer(name: string, worked: boolean) {
+  if (!name) return
+  const scores = readScores()
+  scores[name] = clamp((scores[name] ?? 0) + (worked ? 1 : -2), -6, 6)
+  try { localStorage.setItem(SERVER_KEY, JSON.stringify(scores)) } catch { /* private mode */ }
+}
+function rankServers<T extends { server: string }>(streams: T[]) {
+  const scores = readScores()
+  return streams.map((item, order) => ({ item, order })).sort((a, b) => (scores[b.item.server] ?? 0) - (scores[a.item.server] ?? 0) || a.order - b.order).map(({ item }) => item)
+}
+
 const speedLabel = (speed: number) => speed === 1 ? "Normal" : `${speed}×`
 const offsetLabel = (offset: number) => offset === 0 ? "In sync" : `${offset > 0 ? "+" : "−"}${Math.abs(offset)}s`
 const isTyping = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
@@ -142,12 +157,14 @@ export function AnimePlayer({ anime, episode, episodeTitle, mode, progressId, on
         })
         .catch(() => ({ streams: [] as Stream[], hasDub: false, reason: "error" as string | undefined }))
       : Promise.resolve({ streams: [] as Stream[], hasDub: false, reason: "not-configured" as string | undefined })
+    // Ask both at once; the backend's answer wins when it has streams.
+    const viaFlow = getFlowStreams(anime.id, episode, mode, abort.signal).catch(() => ({ streams: [], hasDub: false }))
     viaBackend.then(async (first) => {
       if (first.streams.length) return first
-      const second = await getFlowStreams(anime.id, episode, mode, abort.signal).catch(() => ({ streams: [], hasDub: false }))
+      const second = await viaFlow
       if (!second.streams.length) throw new Error(first.reason ?? "no-source")
       return { streams: second.streams as Stream[], hasDub: second.hasDub }
-    }).then((found) => { if (live) { setStreams(found.streams); setHasDub(found.hasDub) } })
+    }).then((found) => { if (live) { setStreams(rankServers(found.streams)); setHasDub(found.hasDub) } })
       .catch((error: Error) => { if (live) onUnavailableRef.current(error.message || "error") })
     return () => { live = false; abort.abort() }
   }, [anime.id, anime.title, anime.native, episode, mode])
@@ -157,9 +174,13 @@ export function AnimePlayer({ anime, episode, episodeTitle, mode, progressId, on
     const element = video.current
     if (!element || !stream) return
     let destroyed = false
+    let recovered = false
     let cleanup = () => {}
     const fail = () => {
       if (destroyed) return
+      destroyed = true
+      window.clearTimeout(watchdog)
+      rememberServer(stream.server, false)
       if (streams && index + 1 < streams.length) {
         resumeAt.current = element.currentTime || null
         showFlash(<ArrowClockwiseIcon weight="bold" />, "Trying another server")
@@ -172,18 +193,27 @@ export function AnimePlayer({ anime, episode, episodeTitle, mode, progressId, on
     firstAttach.current = false
     resumeAt.current = null
     setBuffering(true); setLevels([]); setLevel(-1); setAutoHeight(undefined)
+    // A server that never produces a playable frame is treated as failed.
+    const watchdog = window.setTimeout(() => { if (element.readyState < 3) fail() }, 15_000)
+    const started = () => { window.clearTimeout(watchdog); rememberServer(stream.server, true) }
+    element.addEventListener("canplay", started, { once: true })
     void import("hls.js").then(({ default: Hls }) => {
       if (destroyed) return
       if (Hls.isSupported() && stream.hls) {
-        const instance = new Hls({ startPosition: start > 0 ? start : -1, enableWorker: true, capLevelToPlayerSize: false })
+        // Fail fast on a dead server so the next one gets a turn, instead of hls.js's two-minute default.
+        const policy = (ttfb: number, load: number) => ({ default: { maxTimeToFirstByteMs: ttfb, maxLoadTimeMs: load, timeoutRetry: { maxNumRetry: 1, retryDelayMs: 0, maxRetryDelayMs: 0 }, errorRetry: { maxNumRetry: 2, retryDelayMs: 500, maxRetryDelayMs: 2000 } } })
+        const instance = new Hls({
+          startPosition: start > 0 ? start : -1, enableWorker: true, capLevelToPlayerSize: false,
+          fragLoadPolicy: policy(8000, 25_000), playlistLoadPolicy: policy(8000, 15_000), manifestLoadPolicy: policy(8000, 15_000),
+        })
         instance.on(Hls.Events.MANIFEST_PARSED, () => {
           setLevels(instance.levels.map((item, i) => ({ index: i, height: item.height, bitrate: item.bitrate })).filter((item) => item.height > 0).sort((a, b) => b.height - a.height))
         })
         instance.on(Hls.Events.LEVEL_SWITCHED, (_event, data) => setAutoHeight(instance.levels[data.level]?.height))
         instance.on(Hls.Events.ERROR, (_event, data) => {
           if (!data.fatal) return
-          if (data.type === Hls.ErrorTypes.NETWORK_ERROR && data.details !== Hls.ErrorDetails.MANIFEST_LOAD_ERROR) instance.startLoad()
-          else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) instance.recoverMediaError()
+          // Network errors are fatal only after hls.js has retried; recover a media error once, then move on.
+          if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !recovered) { recovered = true; instance.recoverMediaError() }
           else fail()
         })
         instance.loadSource(stream.url)
@@ -201,7 +231,7 @@ export function AnimePlayer({ anime, episode, episodeTitle, mode, progressId, on
       element.playbackRate = prefs.speed
       void element.play().catch(() => setPlaying(false))
     })
-    return () => { destroyed = true; cleanup() }
+    return () => { destroyed = true; window.clearTimeout(watchdog); element.removeEventListener("canplay", started); cleanup() }
     // Progress and speed are read once per stream; they must not restart playback.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stream])
