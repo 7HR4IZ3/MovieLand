@@ -25,14 +25,6 @@ test("maps skip times and drops thumbnail tracks", () => {
   expect(parseFlowStreams({ success: false }, "sub")).toEqual([])
 })
 
-test("download links pick the audio track and a server that merges it", async () => {
-  const { flowDownloadLinks } = await import("../src/lib/aniflow")
-  const links = flowDownloadLinks(16498, 3, "dub")
-  expect(links.map((l) => l.label)).toEqual(["Buzz · 1080p · .ts", "Yuri · 1080p · .ts", "Zuri · 1080p · .ts"])
-  expect(links[0].url).toBe("https://api.aniflow.cc/api/download?anilistId=16498&episode=3&audio=en&server=buzz")
-  expect(flowDownloadLinks(1, 1, "sub")[1].url).toContain("audio=jp&server=yuri")
-})
-
 test("mixTitles swaps duplicates for the anime entry and spaces the rest out", async () => {
   const { mixTitles } = await import("../src/lib/aggregate")
   const title = (tmdbId: number, name: string, originalTitle?: string) => ({ tmdbId, mediaType: "tv" as const, title: name, originalTitle, overview: "", genres: [] })

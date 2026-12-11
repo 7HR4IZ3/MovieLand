@@ -821,3 +821,14 @@ ul.episode-list { padding: 0; margin: 0; list-style: none; }
 .dl-link-copy { display: grid; flex: 1; min-width: 0; gap: 2px; }
 .dl-link-copy strong { font-size: 14px; font-weight: 600; }
 .dl-link-copy small { color: var(--muted); font-size: 12px; }
+
+/* Download sheet: MP4 conversion progress and sections */
+.dl-section { display: grid; gap: 8px; }
+.dl-section + .dl-section { margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--border); }
+.dl-job { display: grid; gap: 8px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); }
+.dl-job-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.dl-job-head span { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.dl-job-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.dl-job-foot small { color: var(--muted); }
+.dl-bar { height: 4px; overflow: hidden; border-radius: 4px; background: rgba(255, 255, 255, 0.1); }
+.dl-bar span { display: block; height: 100%; background: var(--accent); transition: width 0.3s ease; }
