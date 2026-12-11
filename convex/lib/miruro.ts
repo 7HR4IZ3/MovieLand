@@ -3,7 +3,7 @@
  * runtime dependencies, so it runs in a Convex action, the Bun server or tests. Miruro serves HTML that embeds its state
  * as JS literals; the HTML is read, never executed. A Cloudflare interstitial is reported, never worked around.
  */
-import { evaluateState, literalAfter } from "./js-state"
+import { evaluateState, literalAfter } from "./jsState"
 
 export const MIRURO_BASE = "https://miruro.cx"
 export const MIRURO_USER_AGENT = "MovieLand/0.1.0"

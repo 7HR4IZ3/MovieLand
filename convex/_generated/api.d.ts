@@ -8,11 +8,14 @@
  * @module
  */
 
+import type * as anime from "../anime.js";
 import type * as catalog from "../catalog.js";
 import type * as catalogActions from "../catalogActions.js";
 import type * as crons from "../crons.js";
 import type * as downloads from "../downloads.js";
 import type * as lib_downloads from "../lib/downloads.js";
+import type * as lib_jsState from "../lib/jsState.js";
+import type * as lib_miruro from "../lib/miruro.js";
 import type * as lib_normalize from "../lib/normalize.js";
 import type * as lib_tmdb from "../lib/tmdb.js";
 import type * as watchParty from "../watchParty.js";
@@ -24,11 +27,14 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  anime: typeof anime;
   catalog: typeof catalog;
   catalogActions: typeof catalogActions;
   crons: typeof crons;
   downloads: typeof downloads;
   "lib/downloads": typeof lib_downloads;
+  "lib/jsState": typeof lib_jsState;
+  "lib/miruro": typeof lib_miruro;
   "lib/normalize": typeof lib_normalize;
   "lib/tmdb": typeof lib_tmdb;
   watchParty: typeof watchParty;

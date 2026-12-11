@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { evaluateState, literalAfter } from "../convex/lib/js-state"
+import { evaluateState, literalAfter } from "../convex/lib/jsState"
 import { chooseShow, parseDownloadLinks, parseEpisodes, parseMedia, parseSearch, type MiruroShow } from "../convex/lib/miruro"
 
 
