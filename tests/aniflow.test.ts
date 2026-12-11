@@ -28,7 +28,7 @@ test("maps skip times and drops thumbnail tracks", () => {
 test("mixTitles swaps duplicates for the anime entry and spaces the rest out", async () => {
   const { mixTitles } = await import("../src/lib/aggregate")
   const title = (tmdbId: number, name: string, originalTitle?: string) => ({ tmdbId, mediaType: "tv" as const, title: name, originalTitle, overview: "", genres: [] })
-  const anime = (id: number, name: string, native?: string) => ({ id, title: name, native, description: "", genres: [] })
+  const anime = (id: number, name: string, native?: string) => ({ id, title: name, native, description: "", genres: [], related: [] })
   const out = mixTitles([title(1, "Dexter"), title(2, "Attack on Titan"), title(3, "Signal"), title(4, "Severance"), title(5, "Andor")], [anime(10, "Attack on Titan"), anime(11, "Frieren"), anime(12, "Dandadan", "ダンダダン")], 2)
   expect(out.map((entry) => entry.kind === "anime" ? `a${entry.item.id}` : `t${entry.item.tmdbId}`)).toEqual(["t1", "a10", "a11", "t3", "t4", "a12", "t5"])
 })
