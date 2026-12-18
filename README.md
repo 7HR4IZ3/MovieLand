@@ -30,9 +30,10 @@ In TV mode:
 - Arrow keys move a highlight to the nearest item in that direction and scroll it into view. Rows of cards keep Left/Right within the row; the side navigation is entered with Left from the first item and left with Right.
 - OK (Enter) opens the highlighted item. Back (the remote's Back, Escape or Backspace) closes an open menu or episode sheet first, then leaves fullscreen, then goes back a page. On the home page Back is left to the TV.
 - The anime player is one stop: Left/Right seek, OK plays or pauses, Down moves into its controls and Back returns to the player. Remote media keys (play/pause, fast-forward, rewind, next/previous) work there too.
+- Browsers that keep the arrow keys for an on-screen pointer (Hisense VIDAA's built-in browser, as tested on a 43A3EX) get pointer support instead: the item under the pointer is highlighted, resting the pointer near the top or bottom of the screen scrolls the page, resting it near either end of a row scrolls the row, and rows show their scroll arrows. OK clicks.
 - Movie, series and Watchparty playback comes from third-party embedded players. Arrow keys never move into them; OK on the highlighted player hands the remote to it. After that, this page no longer receives keys: the embedded player's own controls and the TV's Back key take over.
 
-The navigation code is `src/lib/tv-navigation.ts`; its header lists the `data-tv-*` attributes that adjust it. For older TV browser engines, the build lowers JavaScript syntax (`build.target` in `vite.config.ts`), `src/lib/legacy-polyfills.ts` fills in the few newer built-ins the bundle calls, and CSS `dvh` sizes have `vh` fallbacks. No VIDAA television has been tested yet; check on a real set before relying on it.
+The navigation code is `src/lib/tv-navigation.ts`; its header lists the `data-tv-*` attributes that adjust it. For older TV browser engines, the build lowers JavaScript syntax (`build.target` in `vite.config.ts`), `src/lib/legacy-polyfills.ts` fills in the few newer built-ins the bundle calls, and CSS `dvh` sizes have `vh` fallbacks. Add `?tvdebug=1` to any address to show an overlay with the browser's user agent, whether the app loaded, TV mode, the focused item, pointer moves and clicks, the last key codes received and script errors.
 
 ## Connect Convex and TMDB
 

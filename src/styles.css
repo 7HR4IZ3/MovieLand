@@ -855,7 +855,9 @@ html.tv .stage:focus::before { content: ""; position: absolute; inset: 0; z-inde
 html.tv .episode:focus, html.tv .ep-next:focus { background: var(--surface-2); }
 /* Room above and below cards so focus rings are not cut off by the scrolling row. */
 html.tv .rail-track, html.tv .strip-track, html.tv .hero-track { padding-top: 10px; padding-bottom: 16px; }
-html.tv .rail-nav { display: none; }
+/* Remote-driven pointers (VIDAA): rows get their scroll arrows, and snapping is off so edge scrolling can glide. */
+html.tv .rail-nav { display: inline-flex; }
+html.tv .rail-track, html.tv .strip-track, html.tv .hero-track { scroll-snap-type: none; }
 /* OK hands the remote to an embedded (third-party) player; say so while the player box is focused. */
 html.tv .stage:focus::after {
   content: "Press OK to use the player"; position: absolute; left: 50%; bottom: 16px; z-index: 4; transform: translateX(-50%);

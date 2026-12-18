@@ -7,6 +7,11 @@
  * open menu or going back a page. OK needs no help: links and buttons already
  * activate on Enter.
  *
+ * Some TV browsers (Hisense VIDAA's among them) never pass the arrow keys to
+ * the page: they move an on-screen mouse pointer and OK clicks. For those, TV
+ * mode also highlights whatever the pointer rests on and scrolls the page, or
+ * a row of cards, while the pointer rests near its edge.
+ *
  * TV mode turns on for known TV user agents, or with `?tv=1` in any URL
  * (remembered on the device; `?tv=0` turns it off). Outside TV mode the
  * module does nothing, so desktop arrow-key scrolling is unchanged.
@@ -99,8 +104,8 @@ function scopeFor(active: Element | null): ParentNode {
  * row too short to scroll yet. A box that scrolls only up and down (an
  * episode list) also reports overflow-x auto, so it must lay out as a row.
  */
-function scrollRow(element: HTMLElement): HTMLElement | null {
-  for (let node = element.parentElement; node && node !== document.body; node = node.parentElement) {
+function scrollRow(element: HTMLElement, includeSelf = false): HTMLElement | null {
+  for (let node = includeSelf ? element : element.parentElement; node && node !== document.body; node = node.parentElement) {
     const style = window.getComputedStyle(node)
     if (!/auto|scroll/.test(style.overflowX)) continue
     if (node.scrollWidth > node.clientWidth + 1) return node
@@ -335,6 +340,64 @@ function back(event: KeyboardEvent, key: string) {
   else window.location.assign("/")
 }
 
+// ---- Remote-driven mouse pointer ----------------------------------------------------------------------------------
+
+/** How close to an edge, in CSS pixels, the pointer must rest to scroll. */
+const PAGE_EDGE = 48
+const ROW_EDGE = 96
+
+let pointer: { x: number; y: number; target: Element | null } | null = null
+let edgeFrame = 0
+
+/** The pointer is the cursor: the item under it gets the focus highlight. Players are skipped so no ring covers the video. */
+function highlightUnderPointer(target: Element | null) {
+  const item = target?.closest<HTMLElement>(FOCUSABLE)
+  if (!item || item === document.activeElement || item.hasAttribute("data-tv-container") || !isNavigable(item)) return
+  if (isTyping(document.activeElement)) return // never pull focus out of a field being typed in
+  try { item.focus({ preventScroll: true }) } catch { /* engines without focus options */ }
+}
+
+function edgeSpeed(position: number, start: number, end: number, edge: number) {
+  if (position < start + edge) return -(start + edge - position) / edge
+  if (position > end - edge) return (position - (end - edge)) / edge
+  return 0
+}
+
+/** Runs every frame while the pointer rests in an edge zone that can still scroll. */
+function edgeScroll() {
+  edgeFrame = 0
+  if (!pointer || document.fullscreenElement) return
+  let moved = false
+  const vertical = edgeSpeed(pointer.y, 0, window.innerHeight, PAGE_EDGE)
+  if (vertical) {
+    const before = window.scrollY
+    window.scrollBy(0, Math.round(vertical * 12))
+    moved = window.scrollY !== before
+  }
+  const row = pointer.target instanceof HTMLElement ? scrollRow(pointer.target, true) : null
+  if (row) {
+    const bounds = row.getBoundingClientRect()
+    const sideways = edgeSpeed(pointer.x, bounds.left, bounds.right, ROW_EDGE)
+    if (sideways) {
+      const before = row.scrollLeft
+      row.scrollLeft += Math.round(sideways * 12)
+      moved = moved || row.scrollLeft !== before
+    }
+  }
+  if (moved) edgeFrame = window.requestAnimationFrame(edgeScroll)
+}
+
+function onPointerMove(event: MouseEvent) {
+  pointer = { x: event.clientX, y: event.clientY, target: event.target instanceof Element ? event.target : null }
+  highlightUnderPointer(pointer.target)
+  if (!edgeFrame) edgeFrame = window.requestAnimationFrame(edgeScroll)
+}
+
+function onPointerLeave(event: MouseEvent) {
+  if (event.relatedTarget) return // still inside the page
+  pointer = null
+}
+
 function onKeyDown(event: KeyboardEvent) {
   if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return
   const key = remoteKey(event)
@@ -356,9 +419,17 @@ export function installTvNavigation(): () => void {
   // Capture phase: runs before page and player handlers, so a key used for navigation is not also used to seek.
   window.addEventListener("keydown", onKeyDown, true)
   document.addEventListener("focusin", remember)
+  // mousemove rather than pointermove: older TV engines only have mouse events.
+  document.addEventListener("mousemove", onPointerMove, { passive: true })
+  document.addEventListener("mouseout", onPointerLeave)
   return () => {
     window.removeEventListener("keydown", onKeyDown, true)
     document.removeEventListener("focusin", remember)
+    document.removeEventListener("mousemove", onPointerMove)
+    document.removeEventListener("mouseout", onPointerLeave)
+    window.cancelAnimationFrame(edgeFrame)
+    edgeFrame = 0
+    pointer = null
     root.classList.remove("tv")
   }
 }

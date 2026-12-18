@@ -11,7 +11,9 @@
          even on a TV browser that cannot load the app bundle, and report why. */
       (function () {
         if (!/[?&]tvdebug=1/.test(location.search)) return;
-        var lines = [], keys = [], errors = [];
+        var lines = [], keys = [], errors = [], moves = 0, clicks = [];
+        document.addEventListener("mousemove", function () { moves++; }, true);
+        document.addEventListener("click", function (e) { clicks.unshift(name(e.target)); clicks.length = Math.min(clicks.length, 2); draw(); }, true);
         window.addEventListener("error", function (e) { if (!e.message) return; /* a failed image or script file, not a script error */ errors.push(e.message + " @" + (e.filename || "").split("/").pop() + ":" + e.lineno); draw(); }, true);
         window.addEventListener("unhandledrejection", function (e) { errors.push("promise: " + (e.reason && e.reason.message || e.reason)); draw(); });
         function name(el) { if (!el || el === document.body) return "(page body)"; return el.tagName.toLowerCase() + (el.className && el.className.split ? "." + el.className.split(" ")[0] : "") + " " + (el.getAttribute("aria-label") || el.textContent || "").replace(/\s+/g, " ").slice(0, 30); }
@@ -31,6 +33,7 @@
             "screen: " + screen.width + "x" + screen.height + "  window: " + innerWidth + "x" + innerHeight + "  dpr: " + (window.devicePixelRatio || 1),
             "app loaded: " + (root.getAttribute("data-app-ready") ? "yes" : "NO") + "   TV mode: " + (/\btv\b/.test(root.className) ? "on" : "off"),
             "focused: " + name(document.activeElement),
+            "pointer: " + moves + " moves" + (clicks.length ? ", last click: " + clicks[0] : ", no clicks yet"),
             "keys (press arrows, OK, Back):"
           ].concat(keys.length ? keys : ["  none received yet"]).concat(errors.length ? ["errors:"].concat(errors.slice(-5)) : ["errors: none"]);
           box.textContent = lines.join("\n");
