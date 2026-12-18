@@ -6,6 +6,7 @@ import { NotFound } from "./components/states"
 import { CatalogDataContext, EnhancedContext } from "./lib/app-context"
 import type { ServerCatalogData } from "./lib/catalog-data"
 import { maybeShowMovieLandInterstitial } from "./lib/admob"
+import { installTvNavigation } from "./lib/tv-navigation"
 import { cn } from "./lib/utils"
 import { AnimeDetailPage, AnimeHomePage, AnimeWatchPage } from "./pages/anime"
 import { BrowsePage, DiscoverPage } from "./pages/discover"
@@ -25,6 +26,7 @@ export function AppWithCatalogData({ data }: { data: ServerCatalogData }) {
   const departed = useRef(false)
   const [enhanced, setEnhanced] = useState(false)
   useEffect(() => setEnhanced(true), [])
+  useEffect(() => installTvNavigation(), [])
   // Server-rendered data describes the first route only; once the user leaves it, it is stale.
   if (route !== initialRoute.current) departed.current = true
   return <EnhancedContext.Provider value={enhanced}>
@@ -88,7 +90,7 @@ const TABS = [
 
 function Dock() {
   const { pathname } = useLocation()
-  return <nav className="dock" aria-label="Primary">
+  return <nav className="dock" aria-label="Primary" data-tv-group="">
     {TABS.map(({ to, label, icon: Icon, match }) => {
       const active = match(pathname)
       return <Link key={to} className={cn("dock-link", active && "active")} to={to} aria-label={label} title={label} aria-current={active ? "page" : undefined}><Icon weight={active ? "fill" : "regular"} /></Link>

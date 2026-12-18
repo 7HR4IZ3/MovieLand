@@ -15,6 +15,7 @@ import { isNativeDownloadAvailable, startNativeDownload } from "../lib/native-do
 import { useCapturedMedia } from "../lib/use-captured-media"
 import type { MediaTitle, Season } from "../lib/types"
 import { cn, downloadFileName, formatRuntime, formatYear, positiveParam, tmdbImageUrl } from "../lib/utils"
+import { iframeStageProps } from "../lib/tv-navigation"
 import { buildVideoEmbedUrl, DEFAULT_VIDEO_SERVER, getPreferredServer, isVideoServer, serverUnavailableReason, serverLabel, type VideoServer } from "../lib/video"
 
 export function WatchPage({ mediaType }: { mediaType: "movie" | "tv" }) {
@@ -154,7 +155,7 @@ export function WatchPage({ mediaType }: { mediaType: "movie" | "tv" }) {
   return <div className={cn("watch", isSeries && "watch-series")}>
     <div className="watch-primary">
       <div className="stage-wrap" ref={stageRef}>
-        <div className="stage" aria-busy={enhanced && playerLoading}>
+        <div className="stage" aria-busy={enhanced && playerLoading} {...iframeStageProps}>
           {enhanced && (!isNativeDownloadAvailable || captureReady)
             ? <iframe key={embedUrl ?? "empty"} title={`${serverLabel(server)} player for ${playerTitle}`} src={embedUrl ?? "about:blank"} allowFullScreen allow="autoplay; fullscreen; picture-in-picture; encrypted-media" referrerPolicy="strict-origin-when-cross-origin" onLoad={() => setPlayerLoading(false)} />
             : <>{backdrop && <img className="stage-poster" src={backdrop} alt="" />}<noscript><p className="stage-note">Playback requires JavaScript. You can still browse titles and episodes here.</p></noscript></>}

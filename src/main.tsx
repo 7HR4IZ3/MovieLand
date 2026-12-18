@@ -1,3 +1,4 @@
+import "./lib/legacy-polyfills"
 import React from "react"
 import ReactDOM from "react-dom/client"
 import { ConvexProvider } from "convex/react"

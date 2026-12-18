@@ -12,6 +12,7 @@ import { Input } from "../components/ui/input"
 import { EnhancedContext } from "../lib/app-context"
 import { getSeason, getTitle, searchCatalog } from "../lib/catalog"
 import { isConvexConfigured } from "../lib/convex"
+import { iframeStageProps } from "../lib/tv-navigation"
 import type { MediaTitle, Season } from "../lib/types"
 import { buildVideoEmbedUrl, DEFAULT_VIDEO_SERVER, getPreferredServer, requestProviderPlayback, serverUnavailableReason, serverLabel, type VideoServer } from "../lib/video"
 import { cn, formatYear } from "../lib/utils"
@@ -306,7 +307,7 @@ function PartyRoom({ roomId }: { roomId: Id<"watchPartyRooms"> }) {
 
   return <div className="watch party-room">
     <div className="party-main">
-      <div className="stage" aria-busy={!loaded}>
+      <div className="stage" aria-busy={!loaded} {...iframeStageProps}>
         {embedUrl
           ? <iframe ref={iframeRef} key={embedUrl} title={`${label} player for ${heading}`} src={embedUrl} allowFullScreen allow="autoplay; fullscreen; picture-in-picture; encrypted-media" referrerPolicy="strict-origin-when-cross-origin" onLoad={() => setLoaded(true)} />
           : <p className="stage-note">{serverUnavailableReason(room.server) ?? "Episode unavailable."}</p>}

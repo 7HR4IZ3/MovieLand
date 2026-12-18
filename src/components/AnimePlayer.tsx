@@ -6,6 +6,7 @@ import {
 import { Spinner } from "./states"
 import { SeekBar } from "./player/SeekBar"
 import { Settings, type SettingsPage, type SettingsToggle } from "./player/Settings"
+import { remoteKey } from "../lib/tv-navigation"
 import { callConvexAction, isConvexConfigured } from "../lib/convex"
 import { getFlowStreams } from "../lib/aniflow"
 import {
@@ -368,9 +369,18 @@ export function AnimePlayer({ anime, episode, episodeTitle, mode, progressId, on
     if ((event.key === " " || event.key === "Enter") && target?.closest("button, a, [role=slider]") && !(inside && target === root.current)) return
     const element = video.current
     if (!element) return
+    const key = remoteKey(event)
     let handled = true
-    switch (event.key) {
-      case " ": case "k": case "K": toggle(); showFlash(element.paused ? <PlayIcon weight="fill" /> : <PauseIcon weight="fill" />); break
+    switch (key) {
+      case " ": case "k": case "K": case "MediaPlayPause": toggle(); showFlash(element.paused ? <PlayIcon weight="fill" /> : <PauseIcon weight="fill" />); break
+      // OK on a TV remote, when the player itself (not one of its buttons) has focus.
+      case "Enter": if (target === root.current) { toggle(); showFlash(element.paused ? <PlayIcon weight="fill" /> : <PauseIcon weight="fill" />) } else handled = false; break
+      case "MediaPlay": if (element.paused) { toggle(); showFlash(<PlayIcon weight="fill" />) } break
+      case "MediaPause": case "MediaStop": if (!element.paused) { toggle(); showFlash(<PauseIcon weight="fill" />) } break
+      case "MediaFastForward": doubleSeek("forward"); break
+      case "MediaRewind": doubleSeek("back"); break
+      case "MediaTrackNext": if (onNext) goNext(); else handled = false; break
+      case "MediaTrackPrevious": if (onPrev) onPrev(); else handled = false; break
       case "ArrowLeft": seekBy(-5); showFlash(<ArrowCounterClockwiseIcon weight="bold" />, "5s"); break
       case "ArrowRight": seekBy(5); showFlash(<ArrowClockwiseIcon weight="bold" />, "5s"); break
       case "j": case "J": doubleSeek("back"); break
@@ -386,14 +396,14 @@ export function AnimePlayer({ anime, episode, episodeTitle, mode, progressId, on
       case "P": if (onPrev) onPrev(); else handled = false; break
       case ">": case "<": {
         const at = SPEEDS.indexOf(prefs.speed)
-        const speed = SPEEDS[clamp((at < 0 ? 3 : at) + (event.key === ">" ? 1 : -1), 0, SPEEDS.length - 1)]
+        const speed = SPEEDS[clamp((at < 0 ? 3 : at) + (key === ">" ? 1 : -1), 0, SPEEDS.length - 1)]
         setPref({ speed }); showFlash(<FastForwardIcon weight="fill" />, speedLabel(speed)); break
       }
       case "Home": seekTo(0); break
       case "End": seekTo((element.duration || 0) - 1); break
       case "Escape": if (settings) setSettings(false); else handled = false; break
       default:
-        if (/^[0-9]$/.test(event.key) && element.duration > 0) seekTo((Number(event.key) / 10) * element.duration)
+        if (/^[0-9]$/.test(key) && element.duration > 0) seekTo((Number(key) / 10) * element.duration)
         else handled = false
     }
     if (handled) { event.preventDefault(); wake() }
@@ -537,7 +547,9 @@ export function AnimePlayer({ anime, episode, episodeTitle, mode, progressId, on
 
   // ---- Render -----------------------------------------------------------------------------------------------------
   const loading = !stream || (buffering && !ended)
+  // data-tv-*: on a TV remote the player is one stop; Left/Right seek, OK plays, Down enters the controls, Back leaves them.
   return <div ref={root} className="vp" tabIndex={-1} data-shown={shown} data-playing={playing} data-fullscreen={fullscreen || undefined}
+    data-tv-container="" data-tv-autofocus="" data-tv-keys="horizontal" data-tv-down=".vp-center-main, .vp-bar button" onFocus={wake}
     onPointerLeave={(event) => { if (event.pointerType === "mouse" && playing && !settings) { window.clearTimeout(hideTimer.current); setVisible(false) } }}>
     <video ref={video} playsInline preload="auto" aria-label={`${anime.title} episode ${episode}`}
       onPlay={() => { setPlaying(true); setEnded(false); wake() }}

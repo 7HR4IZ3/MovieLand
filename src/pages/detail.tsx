@@ -89,7 +89,7 @@ function DetailContent({ title }: { title: MediaTitle }) {
           <h1>{title.title}</h1>
           <p className="meta"><span>{formatYear(title.releaseDate)}</span><span>{title.mediaType === "tv" ? `${title.seasons?.length ?? 0} seasons` : formatRuntime(title.runtime)}</span>{title.rating ? <span className="rating"><StarIcon size={12} weight="fill" aria-hidden="true" />{title.rating.toFixed(1)}</span> : null}</p>
           <div className="hero-actions">
-            <Link className={buttonVariants({ variant: "solid", size: "lg" })} to={playPath} aria-label="Play" title="Play"><PlayIcon size={24} weight="fill" /></Link>
+            <Link className={buttonVariants({ variant: "solid", size: "lg" })} to={playPath} aria-label="Play" title="Play" data-tv-autofocus=""><PlayIcon size={24} weight="fill" /></Link>
             <Button variant="soft" size="lg" disabled={!enhanced} aria-label={saved ? "Remove from my list" : "Save to my list"} title={saved ? "Remove from my list" : "Save to my list"} aria-pressed={saved} className={cn(saved && "on")} onClick={() => toggle(title.tmdbId, title.mediaType)}><HeartIcon size={24} weight={saved ? "fill" : "regular"} /></Button>
           </div>
         </div>

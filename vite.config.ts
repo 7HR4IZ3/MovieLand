@@ -7,7 +7,8 @@ export default defineConfig(({ command }) => ({
   // packages from node_modules (its file tracer can miss files that packages load at runtime).
   ssr: { noExternal: command === "build" ? true : ["convex"] },
   build: {
-    target: "es2022",
+    // Older engines in TV browsers (VIDAA, Tizen, webOS) cannot parse newer syntax; esbuild rewrites it.
+    target: ["es2019", "chrome69", "safari13", "firefox68"],
     rollupOptions: { input: "index.html" },
     outDir: "dist/client",
   },

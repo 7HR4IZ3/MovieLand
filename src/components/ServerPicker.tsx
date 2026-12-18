@@ -40,7 +40,7 @@ export function ServerPicker({ value, hrefFor, onSelect, disabled = false, busy 
     onSelect?.(server)
   }
 
-  return <details className={cn("picker", className)} ref={ref}>
+  return <details className={cn("picker", className)} ref={ref} data-tv-overlay="">
     <summary className="btn btn-soft btn-icon picker-button" aria-label={`Server: ${active.label}`} title={`Server · ${active.label}`}>
       <HardDrivesIcon />
       <span className="picker-dot" style={{ background: active.hue }} aria-hidden="true" />

@@ -21,6 +21,19 @@ The video players and YouTube trailers require JavaScript for playback. My list 
 
 Run `bun run test:no-js` to check server-rendered content and native navigation. For a browser check, disable JavaScript before opening the site, then submit a search, open a title, select a season with Apply, and follow an episode link.
 
+## TV browsers and remote controls
+
+The web app can be driven with a TV remote (Hisense VIDAA and other smart-TV browsers). TV mode turns on automatically for TV user agents (VIDAA, Hisense, Tizen, webOS and others). To force it on any browser, open a page with `?tv=1`; the choice is remembered on that device, and `?tv=0` turns it off. Outside TV mode, arrow keys behave as before.
+
+In TV mode:
+
+- Arrow keys move a highlight to the nearest item in that direction and scroll it into view. Rows of cards keep Left/Right within the row; the side navigation is entered with Left from the first item and left with Right.
+- OK (Enter) opens the highlighted item. Back (the remote's Back, Escape or Backspace) closes an open menu or episode sheet first, then leaves fullscreen, then goes back a page. On the home page Back is left to the TV.
+- The anime player is one stop: Left/Right seek, OK plays or pauses, Down moves into its controls and Back returns to the player. Remote media keys (play/pause, fast-forward, rewind, next/previous) work there too.
+- Movie, series and Watchparty playback comes from third-party embedded players. Arrow keys never move into them; OK on the highlighted player hands the remote to it. After that, this page no longer receives keys: the embedded player's own controls and the TV's Back key take over.
+
+The navigation code is `src/lib/tv-navigation.ts`; its header lists the `data-tv-*` attributes that adjust it. For older TV browser engines, the build lowers JavaScript syntax (`build.target` in `vite.config.ts`), `src/lib/legacy-polyfills.ts` fills in the few newer built-ins the bundle calls, and CSS `dvh` sizes have `vh` fallbacks. No VIDAA television has been tested yet; check on a real set before relying on it.
+
 ## Connect Convex and TMDB
 
 1. Create or select a Convex deployment and run `bunx convex dev` from this directory.

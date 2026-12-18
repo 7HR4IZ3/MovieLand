@@ -54,7 +54,7 @@ export function SeekBar({ time, duration, buffered, skips, onScrub, onSeek }: Pr
   const tipLeft = duration > 0 && tip !== null ? clamp(tip / duration, 0, 1) * 100 : 0
 
   return <div className="vp-seek" data-dragging={drag !== null || undefined}
-    ref={bar} role="slider" tabIndex={0} aria-label="Seek" aria-valuemin={0} aria-valuemax={Math.round(duration)} aria-valuenow={Math.round(shown)} aria-valuetext={`${formatClock(shown)} of ${formatClock(duration)}`}
+    ref={bar} role="slider" tabIndex={0} data-tv-keys="horizontal" aria-label="Seek" aria-valuemin={0} aria-valuemax={Math.round(duration)} aria-valuenow={Math.round(shown)} aria-valuetext={`${formatClock(shown)} of ${formatClock(duration)}`}
     onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onPointerLeave={() => setHover(null)} onKeyDown={key}>
     <div className="vp-seek-track">
       {buffered.map(([start, end], index) => <span key={index} className="vp-seek-buffer" style={{ left: `${start * 100}%`, width: `${(end - start) * 100}%` }} />)}

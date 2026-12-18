@@ -13,6 +13,7 @@ import { Skeleton } from "../components/ui/skeleton"
 import { EnhancedContext } from "../lib/app-context"
 import { animeHistoryId, animeWatchPath, buildAnimeEmbedUrl, getAnime, getAnimeHome, getEpisodeDetails, playableEpisodeCount, searchAnime, type AnimeEpisode, type AnimeMode, type AnimeRail, type AnimeTitle } from "../lib/anime"
 import { useWatched, type WatchedController } from "../lib/local-state"
+import { iframeStageProps } from "../lib/tv-navigation"
 import { cn, formatRuntime } from "../lib/utils"
 
 /** Runs an async loader whenever `key` changes; `retry` re-runs it after a failure. */
@@ -199,7 +200,7 @@ export function AnimeWatchPage() {
   return <div className="watch watch-series">
     <div className="watch-primary">
       <div className="stage-wrap">
-        <div className="stage" aria-busy={enhanced && playerLoading}>
+        <div className="stage" aria-busy={enhanced && playerLoading} {...(backup ? iframeStageProps : {})}>
           {enhanced && item && !backup
             ? <AnimePlayer key={`${id}:${episodeNumber}:${mode}`} anime={item} episode={episodeNumber} episodeTitle={current?.title} mode={mode} progressId={animeHistoryId(id)} onUnavailable={setBackup}
                 next={episodeNumber < total ? { number: episodeNumber + 1, title: details.data?.get(episodeNumber + 1)?.title, image: details.data?.get(episodeNumber + 1)?.image } : undefined}
