@@ -350,6 +350,7 @@ function onKeyDown(event: KeyboardEvent) {
 export function installTvNavigation(): () => void {
   tvMode = detectTvMode()
   const root = document.documentElement
+  root.setAttribute("data-app-ready", "1") // read by the ?tvdebug=1 overlay in index.html
   root.classList.toggle("tv", tvMode)
   if (!tvMode) return () => undefined
   // Capture phase: runs before page and player handlers, so a key used for navigation is not also used to seek.

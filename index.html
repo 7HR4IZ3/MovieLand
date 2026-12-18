@@ -6,6 +6,38 @@
     <meta name="theme-color" content="#0a0a0c" />
     <meta name="color-scheme" content="dark" />
     <link rel="stylesheet" href="/src/styles.css" />
+    <script>
+      /* Remote/TV diagnostics, shown only with ?tvdebug=1. Old-style JavaScript on purpose: it must run
+         even on a TV browser that cannot load the app bundle, and report why. */
+      (function () {
+        if (!/[?&]tvdebug=1/.test(location.search)) return;
+        var lines = [], keys = [], errors = [];
+        window.addEventListener("error", function (e) { if (!e.message) return; /* a failed image or script file, not a script error */ errors.push(e.message + " @" + (e.filename || "").split("/").pop() + ":" + e.lineno); draw(); }, true);
+        window.addEventListener("unhandledrejection", function (e) { errors.push("promise: " + (e.reason && e.reason.message || e.reason)); draw(); });
+        function name(el) { if (!el || el === document.body) return "(page body)"; return el.tagName.toLowerCase() + (el.className && el.className.split ? "." + el.className.split(" ")[0] : "") + " " + (el.getAttribute("aria-label") || el.textContent || "").replace(/\s+/g, " ").slice(0, 30); }
+        function onKey(e) {
+          var text = e.type + " key=" + e.key + " code=" + e.code + " keyCode=" + e.keyCode;
+          /* Checked after the app has seen the key: [used] means MovieLand acted on it. */
+          setTimeout(function () { keys.unshift(text + (e.defaultPrevented ? " [used]" : "")); keys.length = Math.min(keys.length, 8); draw(); }, 0);
+        }
+        window.addEventListener("keydown", onKey, true); window.addEventListener("keyup", onKey, true);
+        function draw() {
+          var box = document.getElementById("ml-tvdebug");
+          if (!box) { if (!document.body) return; box = document.createElement("pre"); box.id = "ml-tvdebug"; box.setAttribute("style", "position:fixed;z-index:2147483647;left:8px;bottom:8px;max-width:60%;margin:0;padding:10px 12px;background:rgba(0,0,0,.88);color:#9f9;font:14px/1.35 monospace;white-space:pre-wrap;border:2px solid #e0a85b;border-radius:8px;pointer-events:none"); document.body.appendChild(box); }
+          var root = document.documentElement;
+          lines = [
+            "MovieLand TV check",
+            "agent: " + navigator.userAgent,
+            "screen: " + screen.width + "x" + screen.height + "  window: " + innerWidth + "x" + innerHeight + "  dpr: " + (window.devicePixelRatio || 1),
+            "app loaded: " + (root.getAttribute("data-app-ready") ? "yes" : "NO") + "   TV mode: " + (/\btv\b/.test(root.className) ? "on" : "off"),
+            "focused: " + name(document.activeElement),
+            "keys (press arrows, OK, Back):"
+          ].concat(keys.length ? keys : ["  none received yet"]).concat(errors.length ? ["errors:"].concat(errors.slice(-5)) : ["errors: none"]);
+          box.textContent = lines.join("\n");
+        }
+        document.addEventListener("DOMContentLoaded", draw); setInterval(draw, 1000);
+      })();
+    </script>
     <title>MovieLand</title><!--ssr-head-->
   </head>
   <body>
